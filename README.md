@@ -85,6 +85,8 @@ The examples are grouped by the LangChain concept they illustrate. The categorie
 - Split documents into chunks
 - Generate embeddings and store them in a vector store
 - Retrieve relevant context and answer questions
+- Create an async custom retriever for non-blocking retrieval
+- Use async retrieval QA to answer questions asynchronously
 
 ### Agents
 
