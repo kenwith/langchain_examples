@@ -57,7 +57,10 @@ Reuse:
 The build_chain() function constructs the LLMChain and can be reused in other
 modules by importing this module. The run_example(product) function accepts a
 product description and returns the model's suggestion as a string, allowing
-callers to integrate the chain into larger workflows.
+callers to integrate the chain into larger workflows. The build_chain()
+function itself returns the fully configured LLMChain object, which can be
+used directly for more advanced operations such as chaining multiple calls or
+inspecting intermediate steps.
 
 Import behavior:
 The module is safe to import without side effects. No network requests, API
@@ -82,27 +85,28 @@ Usage example:
     result = basic_chains.run_example("eco-friendly water bottles")
     print(result)
 
-    The chain can also be constructed and invoked directly:
+    The chain can also be constructed directly via the build_chain() helper,
+    which returns an LLMChain instance for more advanced use:
 
-    from langchain.llms import OpenAI
-    from langchain.prompts import PromptTemplate
-    from langchain.chains import LLMChain
-
-    prompt = PromptTemplate(
-        input_variables=["product"],
-        template="What is a good name for a company that makes {product}?",
-    )
-    llm = OpenAI(temperature=0.9)
-    chain = LLMChain(llm=llm, prompt=prompt)
+    import importlib
+    basic_chains = importlib.import_module("examples.01_basic_chains")
+    chain = basic_chains.build_chain()
     response = chain.run("eco-friendly water bottles")
     print(response)
+
+    This approach is useful when the chain needs to be reused multiple times
+    or when additional configuration is applied after construction.
 
 Customization:
     To use a different product description, modify the argument passed to
     run_example() inside main(). To switch to a different LLM provider,
     replace the OpenAI initialization in build_chain() with another LangChain
     LLM wrapper and ensure the corresponding credentials are available in the
-    environment.
+    environment. The prompt template can also be adjusted inside build_chain()
+    to change the instruction or the input variables. Because build_chain()
+    encapsulates all construction details, any changes made there propagate
+    automatically to run_example() and any other callers that rely on the
+    helper.
 """
 
 import os
