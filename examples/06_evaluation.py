@@ -5,8 +5,15 @@ simple accuracy metric by comparing the model's prediction to a reference
 answer, and how to include that evaluator in an evaluation run using
 LangChain's evaluation framework.
 
-It also includes a standalone helper function, ``compute_accuracy``, for
-computing accuracy from a list of predictions and ground truth labels.
+It also includes standalone helper functions:
+
+- ``compute_accuracy``: Computes accuracy from a list of predictions and
+  ground truth labels.
+- ``print_evaluation_summary``: Formats and prints a summary of the scorer
+  results returned by the evaluation run.
+- ``format_results``: Prints detailed evaluation results, including each
+  evaluator's description, score, and any comments, and then calls
+  ``print_evaluation_summary`` to display a final summary.
 
 The evaluation run uses the following evaluator:
 
@@ -136,14 +143,54 @@ def _evaluator_description(key: str) -> str:
     return descriptions.get(key, "No description available.")
 
 
-def format_results(results) -> None:
-    """Print evaluation results in a readable format with clear metric names."""
-    print("Evaluation Results")
-    print("------------------")
+def print_evaluation_summary(evaluation_results: Sequence) -> None:
+    """Print a formatted summary of scorer results.
 
-    # Track pass/fail counts for a summary.
+    The summary lists each evaluator's key, score, and pass/fail status, and
+    ends with a total count of passed and failed evaluators. Scores of 1.0
+    are considered passes, scores of 0.0 are considered failures, and scores
+    between 0.0 and 1.0 are considered passes if they are greater than or
+    equal to 0.5.
+
+    Args:
+        evaluation_results: A sequence of evaluation result objects, each
+            containing ``key`` and ``score`` attributes.
+    """
+    total = len(evaluation_results)
     passed = 0
     failed = 0
+
+    print("\nEvaluation Summary")
+    print("------------------")
+    for res in evaluation_results:
+        score = res.score
+        if score == 1.0:
+            status = "pass"
+            passed += 1
+        elif score == 0.0:
+            status = "fail"
+            failed += 1
+        else:
+            status = "pass" if score >= 0.5 else "fail"
+            if status == "pass":
+                passed += 1
+            else:
+                failed += 1
+        print(f"  {res.key}: {score:.2f} ({status})")
+
+    print("------------------")
+    print(f"Total: {total} evaluator(s), {passed} passed, {failed} failed.")
+
+
+def format_results(results) -> None:
+    """Print evaluation results in a readable format with clear metric names.
+
+    This function prints a detailed breakdown of each evaluator's description,
+    score, and comment, and then calls ``print_evaluation_summary`` to display
+    a final summary.
+    """
+    print("Evaluation Results")
+    print("------------------")
 
     for res in results.results:
         evaluator_name = res.key
@@ -156,26 +203,16 @@ def format_results(results) -> None:
         # Print the score with an explanation.
         if score == 1.0:
             print(f"  Score: 1.0 (pass)")
-            passed += 1
         elif score == 0.0:
             print(f"  Score: 0.0 (fail)")
-            failed += 1
         else:
             print(f"  Score: {score:.2f}")
-            # For non-binary scores, consider a threshold for pass/fail.
-            if score >= 0.5:
-                passed += 1
-            else:
-                failed += 1
 
         comment = getattr(res, "comment", None)
         if comment:
             print(f"  Comment: {comment}")
 
-    # Print a summary of the evaluation run.
-    print("\n------------------")
-    print(f"Summary: {passed} passed, {failed} failed out of {len(results.results)} evaluators.")
-    print("------------------")
+    print_evaluation_summary(results.results)
 
 
 def main() -> None:
