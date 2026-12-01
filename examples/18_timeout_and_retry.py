@@ -1,4 +1,4 @@
-"""Example 18: Timeout and retry with exponential backoff and jitter."""
+"""Example 18: Timeout and retry with exponential backoff, jitter, and a chain wrapper."""
 
 import functools
 import logging
@@ -77,6 +77,43 @@ def retry_with_exponential_backoff(
     return decorator
 
 
+def retry_with_backoff(
+    chain,
+    max_retries=5,
+    base_delay=0.5,
+    max_delay=10.0,
+    jitter=0.5,
+    timeout=30.0,
+    exceptions=(RetryableError,),
+):
+    """Wrap a chain invocation with retry logic.
+
+    Args:
+        chain: A callable representing the chain invocation.
+        max_retries: Maximum number of retries before giving up.
+        base_delay: Initial delay before the first retry (seconds).
+        max_delay: Maximum delay between retries (seconds).
+        jitter: Maximum random additional delay (seconds).
+        timeout: Overall timeout for all attempts (seconds).
+        exceptions: Tuple of exception classes that should trigger a retry.
+
+    Returns:
+        A callable that invokes the chain with retry behavior.
+    """
+    @retry_with_exponential_backoff(
+        max_retries=max_retries,
+        base_delay=base_delay,
+        max_delay=max_delay,
+        jitter=jitter,
+        timeout=timeout,
+        exceptions=exceptions,
+    )
+    def wrapper(*args, **kwargs):
+        return chain(*args, **kwargs)
+
+    return wrapper
+
+
 def operation_that_may_fail(attempt_number):
     """Simulate an operation that fails intermittently."""
     if attempt_number < 3:
@@ -99,6 +136,24 @@ def flaky_operation():
     return operation_that_may_fail(attempt)
 
 
+def chain_operation():
+    """A simple chain-like operation that fails intermittently."""
+    attempt = getattr(chain_operation, "attempt", 0) + 1
+    chain_operation.attempt = attempt
+    logger.info("Executing chain_operation, attempt %d", attempt)
+    return operation_that_may_fail(attempt)
+
+
+retryable_chain = retry_with_backoff(
+    chain_operation,
+    max_retries=3,
+    base_delay=0.1,
+    max_delay=0.5,
+    jitter=0.1,
+    timeout=5.0,
+)
+
+
 def main():
     """Run the example."""
     try:
@@ -106,6 +161,12 @@ def main():
         logger.info("Final result: %s", result)
     except Exception as exc:
         logger.error("Operation failed: %s", exc)
+
+    try:
+        result = retryable_chain()
+        logger.info("Chain result: %s", result)
+    except Exception as exc:
+        logger.error("Chain failed: %s", exc)
 
 
 if __name__ == "__main__":
