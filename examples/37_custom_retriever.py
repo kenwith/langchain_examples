@@ -9,8 +9,10 @@ document lists. Two retrievers are provided:
    by simple word overlap with the query, without any vector store.
 
 Both retrievers are subclasses of `BaseRetriever` and provide synchronous and
-asynchronous retrieval methods. The `search_documents` helper formats the
-retrieved documents into a numbered list.
+asynchronous retrieval methods. The synchronous methods (`_get_relevant_documents`)
+are called by `invoke`, while the asynchronous methods (`_aget_relevant_documents`)
+are called by `ainvoke`. The `search_documents` helper formats the retrieved
+documents into a numbered list.
 
 Empty queries are handled gracefully: both retrievers return an empty list
 when the query is `None`, empty, or whitespace-only, instead of raising an
@@ -38,6 +40,9 @@ Usage:
             f"Question: What is a retriever?"
         )
         print(response.content)
+
+    Both retrievers also support asynchronous retrieval via `ainvoke`:
+        docs = await retriever.ainvoke("What is a retriever?")
 """
 
 from collections import Counter
@@ -264,6 +269,10 @@ class SimpleInMemoryRetriever(BaseRetriever):
 
     Empty or whitespace-only queries are handled gracefully and return an
     empty list.
+
+    Both synchronous and asynchronous retrieval methods are implemented. The
+    asynchronous method simply calls the synchronous method because the
+    scoring is purely in-memory and does not require any I/O.
 
     Attributes:
         documents: The list of documents to search over.
