@@ -19,9 +19,11 @@ Setup:
 - Optional: Set CHAT_MODEL and CHAT_MODEL_PROVIDER to use a different chat model. Provider-specific API keys may also need to be set.
 - Optional: Place text files in a directory to use as the knowledge base.
 
-The script includes a reusable `format_docs` helper that joins the page content
-of retrieved documents into a single string, which is used in the RAG chain to
-provide context for the chat model.
+The script includes two reusable helpers:
+- `format_docs` joins the page content of retrieved documents into a single string,
+  which is used in the RAG chain to provide context for the chat model.
+- `format_sources` formats retrieved documents with their metadata for display,
+  used to show the sources alongside the answer.
 """
 import argparse
 import os
@@ -208,6 +210,31 @@ def format_docs(docs: Iterable[Document], separator: str = "\n\n") -> str:
     return separator.join(doc.page_content for doc in docs)
 
 
+def format_sources(docs: Iterable[Document], separator: str = "\n\n") -> str:
+    """Format retrieved documents with metadata for display.
+
+    Args:
+        docs: An iterable of Document objects retrieved from the vector store.
+        separator: The string used to separate each document's formatted block.
+
+    Returns:
+        A string with each document's metadata and content snippet, separated by `separator`.
+    """
+    blocks = []
+    for i, doc in enumerate(docs, start=1):
+        meta = doc.metadata or {}
+        # Build a metadata string, skipping empty values
+        meta_str = ", ".join(f"{k}: {v}" for k, v in meta.items() if v)
+        block = f"Source {i}:\n"
+        if meta_str:
+            block += f"Metadata: {meta_str}\n"
+        # Show a snippet of the content for context
+        snippet = doc.page_content[:200] + ("..." if len(doc.page_content) > 200 else "")
+        block += f"Content: {snippet}"
+        blocks.append(block)
+    return separator.join(blocks)
+
+
 def main() -> None:
     """Run the RAG example in create or query mode."""
     parser = argparse.ArgumentParser(description="RAG example using LangChain.")
@@ -272,6 +299,12 @@ def main() -> None:
             continue
         answer = qa_chain.invoke(question)
         print(f"Answer: {answer}")
+
+        # Retrieve and display the sources used for the answer
+        sources = retriever.invoke(question)
+        if sources:
+            print("\nSources:")
+            print(format_sources(sources))
 
 
 if __name__ == "__main__":
