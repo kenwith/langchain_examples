@@ -1,4 +1,11 @@
-"""Example of using tools and agents with LangChain."""
+"""Example of using tools and agents with LangChain.
+
+Tools are bound to the model by passing them to create_react_agent along
+with the prompt. The prompt includes the tool names, descriptions, and
+argument schemas, which the model uses to decide when and how to call a
+tool. The AgentExecutor then executes the selected tool and returns the
+observation to the model.
+"""
 
 import json
 from typing import Optional, Type
@@ -88,14 +95,8 @@ class WeatherTool(BaseTool):
 # Agent setup
 # ---------------------------------------------------------------------
 
-def build_agent() -> AgentExecutor:
-    """Build the agent and run it."""
-    from langchain_openai import ChatOpenAI
-
-    llm = ChatOpenAI(model="gpt-4", temperature=0)
-
-    tools = [WeatherTool()]
-
+def create_agent(llm, tools):
+    """Create a ReAct agent with the given LLM and tools."""
     prompt = PromptTemplate.from_template(
         """You are a helpful assistant. Use the tools to answer questions.
 
@@ -119,12 +120,23 @@ def build_agent() -> AgentExecutor:
         Thought:{agent_scratchpad}"""
     )
 
-    agent = create_react_agent(
+    return create_react_agent(
         llm=llm,
         tools=tools,
         prompt=prompt,
         output_parser=ReActSingleInputOutputParser(),
     )
+
+
+def build_agent() -> AgentExecutor:
+    """Build an AgentExecutor with a ReAct agent and the weather tool."""
+    from langchain_openai import ChatOpenAI
+
+    llm = ChatOpenAI(model="gpt-4", temperature=0)
+
+    tools = [WeatherTool()]
+
+    agent = create_agent(llm, tools)
 
     agent_executor = AgentExecutor(
         agent=agent,
