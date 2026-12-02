@@ -46,6 +46,24 @@ export OPENAI_API_KEY="<your-key>"
 
 The examples use `os.getenv(...)` to read these values at runtime.
 
+### Local Models with Ollama
+
+For local model usage, the examples can be configured to use Ollama. Ollama provides a local server that exposes an OpenAI-compatible API. To use Ollama, set the following environment variables:
+
+- `OLLAMA_BASE_URL` — The base URL of the Ollama server (e.g., `http://localhost:11434`)
+- `OLLAMA_MODEL` — The name of the model to use (e.g., `llama3`)
+
+These variables are read by the examples that support local models. When set, the examples will connect to the specified Ollama instance instead of a cloud provider.
+
+Note that not all examples may support Ollama; the examples that do will check for these variables. If both cloud provider keys and Ollama variables are set, the cloud provider takes precedence unless the example explicitly prioritizes local models.
+
+To set these variables, a terminal example:
+
+```bash
+export OLLAMA_BASE_URL="http://localhost:11434"
+export OLLAMA_MODEL="llama3"
+```
+
 ## Quick Start
 
 Install the required packages:
