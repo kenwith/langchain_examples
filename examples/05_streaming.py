@@ -6,10 +6,12 @@ Both print token deltas so the example shows incremental output.
 
 Token streaming behavior:
   - The `stream` method yields each token as it is produced by the model.
-  - Printing each chunk incrementally displays the response in real time.
+  - A custom callback handler (`TokenDeltaCallbackHandler`) prints each token
+    delta as it arrives, making the streaming behavior explicit.
+  - The `astream` method provides a simple async token stream and can also
+    use the same callback handler.
 
 Async streaming behavior:
-  - The `astream` method provides a simple async token stream.
   - The `astream_events` method provides a detailed event stream that
     includes token, tool, and chain events.
   - The `on_llm_new_token` event fires for each token produced by the model.
@@ -54,6 +56,14 @@ class TokenUsageCallbackHandler(BaseCallbackHandler):
             self.token_usage = response.llm_output.get("token_usage")
 
 
+class TokenDeltaCallbackHandler(BaseCallbackHandler):
+    """Print each token delta as it is produced by the model."""
+
+    def on_llm_new_token(self, token: str, **kwargs) -> None:
+        """Print the token delta without adding a newline."""
+        print(token, end="", flush=True)
+
+
 def print_token_usage(token_usage: dict | None) -> None:
     """Print token usage information in a readable format."""
     if not token_usage:
@@ -74,7 +84,7 @@ async def stream_response(llm: Any, prompt: str) -> None:
 
     Uses `astream_events` to capture token-level output, tool lifecycle
     events, and token usage on completion. For simple token streaming,
-    `astream` can be used instead.
+    `astream` can be used instead, optionally with a callback handler.
 
     Token streaming behavior:
       - The `on_llm_new_token` event fires for each token produced by the model.
@@ -136,16 +146,19 @@ def main() -> None:
     print("Prompt:")
     print(prompt)
 
-    print("\nSynchronous streaming response:")
+    print("\nSynchronous streaming response (via callback handler):")
     usage_handler = TokenUsageCallbackHandler()
-    llm.callbacks = [usage_handler]
+    token_delta_handler = TokenDeltaCallbackHandler()
+    llm.callbacks = [usage_handler, token_delta_handler]
     try:
-        for chunk in llm.stream(prompt):
-            print(chunk, end="", flush=True)
+        # The generator is consumed to trigger the streaming; the
+        # token_delta_handler prints each token as it arrives.
+        for _ in llm.stream(prompt):
+            pass
     except Exception as exc:
         print(f"\n[Streaming error] A network or API error occurred: {exc}")
     else:
-        print()
+        print()  # newline after the streamed response
         print_token_usage(usage_handler.token_usage)
 
     async_llm = OpenAI(
@@ -154,7 +167,7 @@ def main() -> None:
         max_tokens=256,
         streaming=True,
     )
-    print("\nAsynchronous streaming response:")
+    print("\nAsynchronous streaming response (via astream_events):")
     asyncio.run(stream_response(async_llm, prompt))
 
 
