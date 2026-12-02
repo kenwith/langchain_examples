@@ -5,6 +5,7 @@ A collection of practical, runnable examples for building applications with Lang
 ## Table of Contents
 
 - [Overview](#overview)
+- [Repository Layout](#repository-layout)
 - [Provider Setup](#provider-setup)
 - [Quick Start](#quick-start)
 - [Examples by Category](#examples-by-category)
@@ -14,6 +15,16 @@ A collection of practical, runnable examples for building applications with Lang
 ## Overview
 
 This repository contains a set of focused examples that demonstrate how to use LangChain for common tasks. The examples are intentionally small and can be run independently. Each example is designed to be executed directly with Python.
+
+## Repository Layout
+
+The repository is organized into two main directories:
+
+- `examples/` — Contains the standalone Python scripts that demonstrate LangChain concepts. Each script is self-contained and focuses on a single concept, such as building a prompt template, creating a chain, or implementing a custom tool. The scripts read configuration and credentials from environment variables at runtime.
+
+- `tests/` — Contains the automated test suite for the examples. The tests validate prompt construction, chain execution, output parsing, and other core behaviors. Tests are designed to run without live API calls, using mock-based fixtures to simulate model responses and external services. This keeps the test suite fast, deterministic, and suitable for continuous integration.
+
+The separation between examples and tests keeps the runnable scripts uncluttered while ensuring that each example has corresponding coverage that can be executed in any environment.
 
 ## Provider Setup
 
@@ -131,7 +142,7 @@ Set the provider environment variable before running. The examples read credenti
 
 ## Testing
 
-The repository includes a test suite to verify that the examples are functional and that the code behaves as expected. The tests are designed to run without requiring live API calls, using mocked or stubbed responses where necessary. This allows the tests to be executed in a continuous integration environment without external dependencies.
+The repository includes a mock-based test suite to verify that the examples are functional and that the code behaves as expected. The tests are designed to run without requiring live API calls, using mocked or stubbed responses to simulate model outputs and external dependencies. This allows the tests to be executed in a continuous integration environment without external credentials or network access.
 
 To run the test suite:
 
