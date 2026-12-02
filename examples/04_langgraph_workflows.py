@@ -10,6 +10,12 @@ State schema:
 - answer: The final generated answer.
 - steps: A list of strings recording the intermediate processing steps.
 
+The `steps` field uses an `Annotated` type with `operator.add` as a reducer. This
+means that whenever a node returns a list of new steps, LangGraph automatically
+appends them to the existing list, eliminating the need for manual concatenation
+inside each node. This makes the workflow easier to follow because each node only
+declares the new steps it contributes.
+
 Nodes update state by returning a dictionary with only the keys they modify.
 For example, the retrieve node adds retrieved documents to the state, while the
 generate node uses the accumulated state to produce the final answer.
@@ -23,7 +29,8 @@ otherwise the workflow terminates. These branches demonstrate how LangGraph can
 decide the next step based on state.
 """
 
-from typing import TypedDict, List
+from typing import TypedDict, List, Annotated
+from operator import add
 
 from langgraph.graph import StateGraph, END
 
@@ -32,19 +39,19 @@ class WorkflowState(TypedDict):
     """State schema for the workflow."""
     query: str
     answer: str
-    steps: List[str]
+    steps: Annotated[List[str], add]
 
 
 def retrieve_node(state: WorkflowState) -> dict:
-    """Simulate document retrieval and update state with a step."""
-    return {"steps": state["steps"] + [f"Retrieved documents for: {state['query']}"]}
+    """Simulate document retrieval and record a step."""
+    return {"steps": [f"Retrieved documents for: {state['query']}"]}
 
 
 def generate_node(state: WorkflowState) -> dict:
     """Generate an answer based on the current state."""
     return {
         "answer": f"Answer to '{state['query']}'",
-        "steps": state["steps"] + ["Generated answer"],
+        "steps": ["Generated answer"],
     }
 
 
@@ -52,7 +59,7 @@ def summarize_node(state: WorkflowState) -> dict:
     """Generate a concise summary instead of a full answer."""
     return {
         "answer": f"Summary of '{state['query']}'",
-        "steps": state["steps"] + ["Summarized query"],
+        "steps": ["Summarized query"],
     }
 
 
@@ -60,7 +67,7 @@ def refine_node(state: WorkflowState) -> dict:
     """Refine the answer by appending a marker and recording the step."""
     return {
         "answer": state["answer"] + " (refined)",
-        "steps": state["steps"] + ["Refined answer"],
+        "steps": ["Refined answer"],
     }
 
 
