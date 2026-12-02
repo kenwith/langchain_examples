@@ -35,6 +35,7 @@ from langchain_community.document_loaders import DirectoryLoader, TextLoader
 from langchain_community.embeddings import OpenAIEmbeddings
 from langchain_community.vectorstores import Chroma
 from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import PromptTemplate
 from langchain_core.runnables import RunnablePassthrough
@@ -160,19 +161,37 @@ def load_documents_from_args(args: argparse.Namespace) -> list[Document]:
     return load_documents(directory_path)
 
 
+def _get_embeddings(embedding: Embeddings | None) -> Embeddings:
+    """Return the provided embedding model or a default OpenAI embeddings instance.
+
+    Args:
+        embedding: An optional embedding model instance. If None, an
+            OpenAIEmbeddings instance is created.
+
+    Returns:
+        An Embeddings instance to use for vector store operations.
+    """
+    return embedding or OpenAIEmbeddings()
+
+
 def create_vector_store(
-    documents: list[Document], persist_directory: str = PERSIST_DIRECTORY
+    documents: list[Document],
+    persist_directory: str | None = PERSIST_DIRECTORY,
+    embedding: Embeddings | None = None,
 ) -> Chroma:
     """Create and persist a Chroma vector store from the given documents.
 
     Args:
         documents: A list of Document objects to index.
         persist_directory: Directory where the Chroma vector store is persisted.
+            If None, the vector store is created in memory and not persisted.
+        embedding: An optional embedding model instance. If None, an
+            OpenAIEmbeddings instance is used.
 
     Returns:
         A Chroma vector store containing the embedded documents.
     """
-    embeddings = OpenAIEmbeddings()
+    embeddings = _get_embeddings(embedding)
     vectorstore = Chroma.from_documents(
         documents=documents,
         embedding=embeddings,
@@ -181,16 +200,21 @@ def create_vector_store(
     return vectorstore
 
 
-def load_vector_store(persist_directory: str = PERSIST_DIRECTORY) -> Chroma:
+def load_vector_store(
+    persist_directory: str = PERSIST_DIRECTORY,
+    embedding: Embeddings | None = None,
+) -> Chroma:
     """Load an existing Chroma vector store from disk.
 
     Args:
         persist_directory: Directory where the Chroma vector store is persisted.
+        embedding: An optional embedding model instance. If None, an
+            OpenAIEmbeddings instance is used.
 
     Returns:
         The Chroma vector store loaded from the specified directory.
     """
-    embeddings = OpenAIEmbeddings()
+    embeddings = _get_embeddings(embedding)
     return Chroma(
         persist_directory=persist_directory, embedding_function=embeddings
     )
