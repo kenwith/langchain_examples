@@ -1,16 +1,35 @@
 """Example of structured output with a Pydantic model."""
 from typing import Literal
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, ConfigDict
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 
 
 class Joke(BaseModel):
-    """Joke structure."""
-    setup: str = Field(description="The setup of the joke")
-    punchline: str = Field(description="The punchline of the joke")
+    """Joke structure with field descriptions and examples."""
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "setup": "Why do programmers prefer dark mode?",
+                    "punchline": "Because light attracts bugs.",
+                    "rating": "funny",
+                }
+            ]
+        }
+    )
+
+    setup: str = Field(
+        description="The setup of the joke",
+        examples=["Why do programmers prefer dark mode?"],
+    )
+    punchline: str = Field(
+        description="The punchline of the joke",
+        examples=["Because light attracts bugs."],
+    )
     rating: Literal["funny", "not funny"] = Field(
-        description="How funny the joke is"
+        description="How funny the joke is",
+        examples=["funny"],
     )
 
     @field_validator("setup", "punchline")
