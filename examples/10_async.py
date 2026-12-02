@@ -21,7 +21,7 @@ Async patterns:
 
 Concurrency pattern:
 - Create an `asyncio.Semaphore` to cap the number of simultaneous requests.
-- For each prompt, create an `asyncio.Task` with `asyncio.ensure_future`
+- For each prompt, create an `asyncio.Task` with `asyncio.create_task`
   wrapping the `ask_model` coroutine. The task starts running as soon as the
   event loop gets a chance.
 - Optionally attach a done callback to each task to handle results in
@@ -123,7 +123,8 @@ async def run_concurrently(
     """
     tasks = []
     for prompt in prompts:
-        task = asyncio.ensure_future(ask_model(chain, prompt, semaphore))
+        # Each prompt is independent, so the tasks can be scheduled concurrently.
+        task = asyncio.create_task(ask_model(chain, prompt, semaphore))
         if on_result is not None:
             task.add_done_callback(
                 lambda t, p=prompt: on_result(p, t)
@@ -131,7 +132,8 @@ async def run_concurrently(
         tasks.append(task)
 
     # Pass all tasks to asyncio.gather. return_exceptions=True lets the
-    # event loop continue even if some tasks fail.
+    # event loop continue even if some tasks fail. Results are returned in
+    # the same order as the tasks, regardless of completion order.
     results = await asyncio.gather(*tasks, return_exceptions=True)
     return list(zip(prompts, results))
 
