@@ -1,9 +1,9 @@
 """LangGraph workflow example.
 
 This module demonstrates a LangGraph workflow with a state schema defined as a
-TypedDict. The state is a dictionary that is passed between nodes. Each node
-returns a partial dictionary of updates, which LangGraph merges into the current
-state, allowing subsequent nodes to access the accumulated data.
+dataclass. The state is a dataclass instance that is passed between nodes. Each
+node returns a partial dictionary of updates, which LangGraph merges into the
+current state, allowing subsequent nodes to access the accumulated data.
 
 State schema:
 - query: The user's input question.
@@ -17,8 +17,8 @@ inside each node. This makes the workflow easier to follow because each node onl
 declares the new steps it contributes.
 
 Nodes update state by returning a dictionary with only the keys they modify.
-For example, the retrieve node adds retrieved documents to the state, while the
-generate node uses the accumulated state to produce the final answer.
+For example, the retrieve node records a retrieval step, while the generate node
+uses the accumulated state to produce the final answer.
 
 The workflow includes two conditional edges that allow dynamic routing based on
 the query text. The first occurs after retrieval: if the query contains the word
@@ -27,30 +27,36 @@ node. The second occurs after generation: if the query contains the word
 "complex", the answer is routed to a refine node for additional processing;
 otherwise the workflow terminates. These branches demonstrate how LangGraph can
 decide the next step based on state.
+
+The `build_graph()` function compiles the workflow into a reusable graph object,
+and the `WorkflowState` dataclass provides an explicit state schema that can be
+instantiated and tested independently.
 """
 
-from typing import TypedDict, List, Annotated
+from dataclasses import dataclass, field
+from typing import Annotated, List
 from operator import add
 
 from langgraph.graph import StateGraph, END
 
 
-class WorkflowState(TypedDict):
+@dataclass
+class WorkflowState:
     """State schema for the workflow."""
     query: str
-    answer: str
-    steps: Annotated[List[str], add]
+    answer: str = ""
+    steps: Annotated[List[str], add] = field(default_factory=list)
 
 
 def retrieve_node(state: WorkflowState) -> dict:
     """Simulate document retrieval and record a step."""
-    return {"steps": [f"Retrieved documents for: {state['query']}"]}
+    return {"steps": [f"Retrieved documents for: {state.query}"]}
 
 
 def generate_node(state: WorkflowState) -> dict:
     """Generate an answer based on the current state."""
     return {
-        "answer": f"Answer to '{state['query']}'",
+        "answer": f"Answer to '{state.query}'",
         "steps": ["Generated answer"],
     }
 
@@ -58,7 +64,7 @@ def generate_node(state: WorkflowState) -> dict:
 def summarize_node(state: WorkflowState) -> dict:
     """Generate a concise summary instead of a full answer."""
     return {
-        "answer": f"Summary of '{state['query']}'",
+        "answer": f"Summary of '{state.query}'",
         "steps": ["Summarized query"],
     }
 
@@ -66,21 +72,21 @@ def summarize_node(state: WorkflowState) -> dict:
 def refine_node(state: WorkflowState) -> dict:
     """Refine the answer by appending a marker and recording the step."""
     return {
-        "answer": state["answer"] + " (refined)",
+        "answer": state.answer + " (refined)",
         "steps": ["Refined answer"],
     }
 
 
 def route_after_retrieve(state: WorkflowState) -> str:
     """Decide whether to summarize or generate a full answer."""
-    if "summary" in state["query"].lower():
+    if "summary" in state.query.lower():
         return "summarize"
     return "generate"
 
 
 def route_after_generate(state: WorkflowState) -> str:
     """Decide whether to refine the answer or end the workflow."""
-    if "complex" in state["query"].lower():
+    if "complex" in state.query.lower():
         return "refine"
     return "end"
 
