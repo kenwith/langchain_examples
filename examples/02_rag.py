@@ -19,7 +19,8 @@ Setup:
 - Optional: Set CHAT_MODEL and CHAT_MODEL_PROVIDER to use a different chat model. Provider-specific API keys may also need to be set.
 - Optional: Place text files in a directory to use as the knowledge base.
 
-The script includes two reusable helpers:
+The script includes several reusable helpers:
+- `load_documents` loads documents from a directory or returns built-in sample texts.
 - `format_docs` joins the page content of retrieved documents into a single string,
   which is used in the RAG chain to provide context for the chat model.
 - `format_sources` formats retrieved documents with their metadata for display,
@@ -34,6 +35,7 @@ from langchain.chat_models import init_chat_model
 from langchain_community.document_loaders import DirectoryLoader, TextLoader
 from langchain_community.embeddings import OpenAIEmbeddings
 from langchain_community.vectorstores import Chroma
+from langchain_core.document_loaders import BaseLoader
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from langchain_core.output_parsers import StrOutputParser
@@ -64,7 +66,7 @@ def _sample_documents() -> list[Document]:
 def load_documents_from_directory(
     directory_path: str,
     glob_pattern: str = "**/*.txt",
-    loader_cls: type = TextLoader,
+    loader_cls: type[BaseLoader] = TextLoader,
     recursive: bool = True,
     loader_kwargs: dict | None = None,
 ) -> list[Document]:
@@ -145,20 +147,6 @@ def load_documents(directory_path: str | None) -> list[Document]:
     if directory_path:
         return load_text_documents_from_directory(directory_path)
     return _sample_documents()
-
-
-def load_documents_from_args(args: argparse.Namespace) -> list[Document]:
-    """Load documents based on parsed command-line arguments.
-
-    Args:
-        args: Parsed arguments from argparse.
-
-    Returns:
-        A list of Document objects loaded from the directory specified by
-        ``args.create``, or the built-in sample texts if no directory is given.
-    """
-    directory_path = args.create if args.create != "" else None
-    return load_documents(directory_path)
 
 
 def _get_embeddings(embedding: Embeddings | None) -> Embeddings:
@@ -274,7 +262,8 @@ def main() -> None:
 
     if args.create is not None:
         # Create mode: load documents and build the vector store.
-        documents = load_documents_from_args(args)
+        directory_path = args.create if args.create != "" else None
+        documents = load_documents(directory_path)
         print(f"Loaded {len(documents)} documents.")
         create_vector_store(documents)
         print(f"Vector store created/updated at {PERSIST_DIRECTORY}.")
