@@ -46,6 +46,23 @@ def build_graph(llm, checkpointer):
     return graph.compile(checkpointer=checkpointer)
 
 
+def list_and_delete_checkpoints(checkpointer, thread_id: str) -> None:
+    """List all checkpoints for a thread and delete the thread.
+
+    Args:
+        checkpointer: The checkpointer used by the compiled graph.
+        thread_id: The thread ID whose checkpoints should be listed and removed.
+    """
+    config = {"configurable": {"thread_id": thread_id}}
+    checkpoints = list(checkpointer.list(config))
+    print(f"Thread '{thread_id}' has {len(checkpoints)} checkpoint(s):")
+    for index, checkpoint_tuple in enumerate(checkpoints, start=1):
+        checkpoint_id = checkpoint_tuple.config["configurable"]["checkpoint_id"]
+        print(f"  {index}. checkpoint_id={checkpoint_id}")
+    checkpointer.delete_thread(thread_id)
+    print(f"Deleted thread '{thread_id}'.")
+
+
 def main() -> None:
     """Run the persistence demo with two thread IDs."""
     llm = init_chat_model(
@@ -79,6 +96,10 @@ def main() -> None:
         config=thread_b,
     )
     print(result["messages"][-1].content)
+
+    print("\n--- Cleanup ---")
+    list_and_delete_checkpoints(memory, "thread-a")
+    list_and_delete_checkpoints(memory, "thread-b")
 
 
 if __name__ == "__main__":
