@@ -23,8 +23,8 @@ The system is composed of the following parts:
   tool, enables verbose logging, handles parsing errors, and keeps
   intermediate steps so that retrieved sources can be cited later.
 - A post-processing step (run_agentic_rag() and format_sources()) that
-  appends a formatted "Sources:" section to the final answer using the
-  metadata from the tool observations.
+  appends a "Sources:" line to the final answer using the source names
+  from the tool observations.
 
 The agentic RAG loop works as follows:
 
@@ -43,9 +43,8 @@ This Thought/Action/Observation cycle continues until the agent has enough
 information to answer the question. The retriever tool is wrapped with a
 retry decorator to handle transient failures.
 
-After the agent finishes, the final answer is augmented with metadata from the
-retrieved documents (source, title, and URL) so users can verify where the
-agent obtained its information.
+After the agent finishes, the final answer is augmented with the names of the
+retrieved sources so users can verify where the agent obtained its information.
 
 Prerequisites:
 - Set OPENAI_API_KEY environment variable (or another supported provider)
@@ -220,21 +219,19 @@ def create_retriever_tool() -> Tool:
 
 
 def format_sources(intermediate_steps):
-    """Render retrieved document metadata as a formatted citation list.
+    """Render retrieved document source names as a provenance line.
 
-    Extracts source, title, and URL from the tool observations in the agent's
-    intermediate steps and returns them as a bulleted "Sources:" section.
+    Extracts source names from the tool observations in the agent's
+    intermediate steps and returns them as a comma-separated "Sources:" line.
 
     Args:
         intermediate_steps: List of (AgentAction, observation) tuples from the
             agent executor when return_intermediate_steps=True.
 
     Returns:
-        A string like "\\n\\nSources:\\n- source (title) - url" or an empty
-        string if no sources are found.
+        A string like "\\n\\nSources: source1, source2" or an empty string
+        if no sources are found.
     """
-    import re
-
     sources = set()
     for _, observation in intermediate_steps:
         # The observation contains blocks like:
@@ -242,24 +239,14 @@ def format_sources(intermediate_steps):
         # Title: ...
         # URL: ...
         # Content: ...
-        matches = re.findall(
-            r"Source: ([^\n]+)\nTitle: ([^\n]+)\nURL: ([^\n]+)",
-            observation,
-        )
-        for source, title, url in matches:
-            if url and url != "N/A":
-                sources.add((source, title, url))
-            else:
-                sources.add((source, title, ""))
-
+        for block in observation.split("\n\n"):
+            if block.startswith("Source:"):
+                source = block.split("\n", 1)[0].replace("Source:", "").strip()
+                if source and source != "N/A":
+                    sources.add(source)
     if not sources:
         return ""
-
-    source_lines = "\n".join(
-        f"- {source} ({title})" + (f" - {url}" if url else "")
-        for source, title, url in sorted(sources)
-    )
-    return f"\n\nSources:\n{source_lines}"
+    return "\n\nSources: " + ", ".join(sorted(sources))
 
 
 def create_agent(llm, tools):
@@ -268,7 +255,7 @@ def create_agent(llm, tools):
     The prompt instructs the model to use the ReAct format: Thought, Action,
     Action Input, Observation, and repeat until a Final Answer is reached.
     The model is asked to cite source names inline, but to leave the
-    structured metadata list to the post-processing step.
+    structured provenance line to the post-processing step.
     """
     prompt = PromptTemplate.from_template(
         """You are an assistant with access to the following tools:
@@ -289,7 +276,7 @@ Final Answer: the final answer to the original input question
 When providing the final answer, cite the source names from the retrieved
 context. For example: "According to [source name], ..." or "Based on
 [source name], ...". Do not create a "Sources:" section; the system will
-append retrieved document metadata after your answer.
+append retrieved source names after your answer.
 
 Begin!
 
@@ -327,20 +314,20 @@ def run_agentic_rag(agent_executor: AgentExecutor, question: str) -> str:
     """Run a question through an agentic RAG executor and return the answer.
 
     The question is passed to the AgentExecutor, which runs the ReAct loop
-    with the retriever tool. Retrieved document metadata is appended to the
-    final answer as a formatted "Sources:" section.
+    with the retriever tool. Retrieved source names are appended to the
+    final answer as a "Sources:" line.
 
     Args:
         agent_executor: Configured AgentExecutor with a retriever tool.
         question: The user question to answer.
 
     Returns:
-        The final answer with any retrieved source citations appended.
+        The final answer with any retrieved source names appended.
     """
     response = agent_executor.invoke({"input": question})
     answer = response["output"]
 
-    # Append a formatted source list with retrieved document metadata
+    # Append a provenance line with retrieved source names
     sources = format_sources(response.get("intermediate_steps", []))
     if sources:
         answer += sources
