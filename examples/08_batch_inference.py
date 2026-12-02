@@ -33,9 +33,11 @@ async def run_batch(
         prompts: A list of prompt strings to process.
         llm_chain: An LLMChain instance with async support.
         batch_size: Maximum number of prompts to process concurrently per batch.
-            Must be a positive integer.
+            Must be a positive integer. If larger than the total number of prompts,
+            it is reduced to the total number and a warning is printed.
         max_concurrency: Maximum number of prompts processed concurrently across
-            all batches. If None or non-positive, no limit is applied.
+            all batches. If None or non-positive, no limit is applied. Must be a
+            positive integer if provided.
         progress_callback: An optional callback invoked after each batch with
             the number of completed prompts and the total number of prompts.
             If not provided, a default progress counter is used.
@@ -45,7 +47,8 @@ async def run_batch(
         and a success flag.
 
     Raises:
-        ValueError: If `prompts` is None or `batch_size` is not a positive integer.
+        ValueError: If `prompts` is None, `batch_size` is not a positive integer,
+            or `max_concurrency` is not a positive integer when provided.
     """
     if prompts is None:
         raise ValueError("prompts cannot be None")
@@ -53,11 +56,19 @@ async def run_batch(
     if not isinstance(batch_size, int) or isinstance(batch_size, bool) or batch_size <= 0:
         raise ValueError("batch_size must be a positive integer")
 
+    if max_concurrency is not None:
+        if not isinstance(max_concurrency, int) or isinstance(max_concurrency, bool) or max_concurrency <= 0:
+            raise ValueError("max_concurrency must be a positive integer when provided")
+
     total = len(prompts)
     if total == 0:
         return []
 
+    # Validate batch size against total prompts
     effective_batch_size = batch_size
+    if batch_size > total:
+        print(f"Warning: batch_size ({batch_size}) exceeds total prompts ({total}); using {total} instead.")
+        effective_batch_size = total
 
     # Create a semaphore to limit overall concurrency
     if max_concurrency is not None and max_concurrency > 0:
