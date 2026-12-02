@@ -3,6 +3,10 @@
 Runs multiple LangGraph nodes concurrently using Ollama and async execution.
 This example builds a simple graph that generates a topic, then writes a story
 and a poem in parallel, and finally combines them into a single response.
+
+The build_graph() helper returns a compiled graph that can be imported and
+used by tests, allowing the async parallel workflow to be reused outside of
+the script entry point.
 """
 
 import asyncio
@@ -11,6 +15,8 @@ from typing import TypedDict
 
 from langchain.chat_models import init_chat_model
 from langgraph.graph import END, START, StateGraph
+
+__all__ = ["State", "build_graph"]
 
 # Provider-agnostic model initialization.
 # Set MODEL to e.g. "ollama/llama3.2" or "openai/gpt-4o-mini".
