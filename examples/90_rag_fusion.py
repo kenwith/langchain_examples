@@ -6,6 +6,31 @@ from typing import List, Tuple, Optional
 import numpy as np
 
 
+def rrf_score(
+    rank: int,
+    k: int = 60,
+    weight: float = 1.0,
+    normalized_score: Optional[float] = None,
+) -> float:
+    """
+    Compute the Reciprocal Rank Fusion (RRF) contribution for a single item.
+
+    Args:
+        rank: Zero-based rank of the item in its ranked list.
+        k: RRF constant (default 60).
+        weight: Weight for this ranked list (default 1.0).
+        normalized_score: Optional normalized score in [0, 1] to incorporate
+            into the contribution.
+
+    Returns:
+        The RRF contribution for the item.
+    """
+    base = 1.0 / (k + rank + 1)
+    if normalized_score is not None:
+        base += normalized_score * 0.01
+    return weight * base
+
+
 def fuse_documents(
     ranked_results: List[List[Tuple[str, float]]],
     k: int = 60,
@@ -50,9 +75,7 @@ def fuse_documents(
     fused_scores = {}
     for weight, ranked_list in zip(weights, normalized_lists):
         for rank, (doc_id, score) in enumerate(ranked_list):
-            # RRF contribution: weight * 1 / (k + rank + 1)
-            # Also incorporate normalized score slightly for better use of raw scores.
-            contribution = weight * (1.0 / (k + rank + 1) + score * 0.01)
+            contribution = rrf_score(rank, k, weight, score)
             if doc_id in fused_scores:
                 fused_scores[doc_id] += contribution
             else:
