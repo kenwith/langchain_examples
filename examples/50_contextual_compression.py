@@ -30,13 +30,14 @@ model based on environment variables. The same code works with OpenAI,
 Anthropic, or any other provider supported by LangChain. If MODEL_PROVIDER is
 not set, the provider is inferred from the model name.
 
-The module also provides a `compress_documents` helper that wraps the
-compression retriever and applies a summarization prompt to the compressed
-documents, returning a single concise summary string. This is useful when the
-compressed documents only need to be passed as a compact context block to a
-downstream model. The helper further reduces the context by distilling the
-already-compressed documents into one summary, which is especially helpful when
-the final prompt has a tight token budget.
+The module provides two helpers:
+
+- `compress_documents` wraps the compression retriever and returns the
+  compressed document texts as a list of strings. This is useful for passing
+  the compressed context directly into a downstream prompt.
+- `summarize_compressed_documents` goes one step further and distills the
+  compressed documents into a single concise summary string, which is useful
+  when the final prompt has a tight token budget.
 
 How to run:
 1. Install LangChain dependencies (langchain, langchain-core, and the package
@@ -55,14 +56,15 @@ How to run:
    python examples/50_contextual_compression.py
 
 To adapt this example:
-- Pass a custom `compression_llm` to `build_compression_retriever()` or
-  `compress_documents()` to use a different model for the extraction and
-  summarization steps.
-- Pass a custom `summarization_prompt` to `compress_documents()` to control how
-  the compressed documents are summarized.
-- Pass a custom `candidate_retriever` to `build_compression_retriever()` or
-  `compress_documents()` to use real retrieval logic, such as a vector store
-  retriever, without modifying the helper.
+- Pass a custom `compression_llm` to `build_compression_retriever()`,
+  `compress_documents()`, or `summarize_compressed_documents()` to use a
+  different model for the extraction and summarization steps.
+- Pass a custom `summarization_prompt` to `summarize_compressed_documents()` to
+  control how the compressed documents are summarized.
+- Pass a custom `candidate_retriever` to `build_compression_retriever()`,
+  `compress_documents()`, or `summarize_compressed_documents()` to use real
+  retrieval logic, such as a vector store retriever, without modifying the
+  helper.
 """
 
 import os
@@ -168,16 +170,55 @@ def compress_documents(
     query: str,
     compression_llm: Optional[BaseChatModel] = None,
     candidate_retriever: Optional[BaseRetriever] = None,
+) -> List[str]:
+    """Compress candidate documents for a query and return the compressed texts.
+
+    This helper runs the query through a ContextualCompressionRetriever, which
+    removes irrelevant sentences from the candidate documents. The result is a
+    list of strings, one for each compressed document, containing only the
+    information needed to answer the query. This list can be inserted directly
+    into a prompt as context.
+
+    Args:
+        query: The user query used to retrieve and compress documents.
+        compression_llm: A chat model instance to use for compression. If None,
+            a model is created from the MODEL_NAME and MODEL_PROVIDER
+            environment variables.
+        candidate_retriever: A retriever that returns candidate documents. If
+            None, a DummyRetriever with sample documents is used.
+
+    Returns:
+        A list of compressed document texts.
+    """
+    if compression_llm is None:
+        compression_llm = init_chat_model(
+            model=os.getenv("MODEL_NAME", "gpt-4o"),
+            model_provider=os.getenv("MODEL_PROVIDER"),
+            temperature=0,
+        )
+
+    retriever = build_compression_retriever(
+        compression_llm=compression_llm,
+        candidate_retriever=candidate_retriever,
+    )
+    compressed_docs = retriever.invoke(query)
+    return [doc.page_content for doc in compressed_docs]
+
+
+def summarize_compressed_documents(
+    query: str,
+    compression_llm: Optional[BaseChatModel] = None,
+    candidate_retriever: Optional[BaseRetriever] = None,
     summarization_prompt: Optional[PromptTemplate] = None,
 ) -> str:
     """Compress candidate documents for a query and return a concise summary.
 
-    This helper first runs the query through a ContextualCompressionRetriever,
-    which removes irrelevant sentences from the candidate documents. It then
-    passes the compressed documents through a summarization prompt, producing a
-    single string that contains only the information needed to answer the query.
-    The result is a minimal context block that can be inserted into a prompt
-    without wasting tokens on unrelated content.
+    This helper first runs the query through `compress_documents` to obtain the
+    compressed document texts. It then passes those texts through a
+    summarization prompt, producing a single string that contains only the
+    information needed to answer the query. The result is a minimal context
+    block that can be inserted into a prompt without wasting tokens on
+    unrelated content.
 
     Args:
         query: The user query used to retrieve and compress documents.
@@ -200,12 +241,12 @@ def compress_documents(
             temperature=0,
         )
 
-    retriever = build_compression_retriever(
+    compressed_texts = compress_documents(
+        query=query,
         compression_llm=compression_llm,
         candidate_retriever=candidate_retriever,
     )
-    compressed_docs = retriever.invoke(query)
-    documents_text = "\n\n".join(doc.page_content for doc in compressed_docs)
+    documents_text = "\n\n".join(compressed_texts)
 
     if summarization_prompt is None:
         summarization_prompt = DEFAULT_SUMMARIZATION_PROMPT
@@ -229,8 +270,14 @@ def main():
         if doc.metadata:
             print(f"Metadata: {doc.metadata}")
 
-    print("\n--- Concise summary via compress_documents ---")
-    summary = compress_documents(query)
+    print("\n--- Compressed document texts via compress_documents ---")
+    compressed_texts = compress_documents(query)
+    for i, text in enumerate(compressed_texts, 1):
+        print(f"\n--- Text {i} ---")
+        print(text)
+
+    print("\n--- Concise summary via summarize_compressed_documents ---")
+    summary = summarize_compressed_documents(query)
     print(summary)
 
 
