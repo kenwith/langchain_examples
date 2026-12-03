@@ -59,28 +59,53 @@ def create_fallback_model(model_name: str, response_prefix: str) -> Callable[[st
 
 
 def run_with_fallback(
-    funcs: Sequence[Callable[..., Any]], *args: Any, **kwargs: Any
+    funcs: Sequence[Callable[..., Any]],
+    *args: Any,
+    retries: int = 2,
+    retry_delay: float = 0.5,
+    transient_exceptions: tuple[type[Exception], ...] = (RateLimitError,),
+    **kwargs: Any,
 ) -> Any:
     """
-    Try each callable in `funcs` in order.
+    Try each callable in `funcs` in order, retrying on transient errors.
+
+    For each callable, the active fallback is logged before invocation.
+    If a callable raises an exception listed in `transient_exceptions`,
+    it is retried up to `retries` times with a `retry_delay` between attempts.
+    After retries are exhausted, or if a non-transient exception occurs,
+    the next callable in the sequence is tried.
 
     Args:
         funcs: A sequence of callables to try.
         *args, **kwargs: Arguments passed to each callable.
+        retries: Number of retries for transient errors on each callable.
+        retry_delay: Seconds to wait between retries.
+        transient_exceptions: Exception types considered transient.
 
     Returns:
-        The result of the first callable that does not raise an exception.
+        The result of the first callable that succeeds.
 
     Raises:
         The last exception if all callables fail.
     """
     last_exc: Exception | None = None
     for func in funcs:
-        try:
-            return func(*args, **kwargs)
-        except Exception as exc:
-            last_exc = exc
-            print(f"Error: {exc}; trying next fallback...")
+        name = getattr(func, "__name__", repr(func))
+        for attempt in range(retries + 1):
+            if attempt > 0:
+                print(f"Retrying {name} (attempt {attempt + 1})...")
+            else:
+                print(f"Trying {name}...")
+            try:
+                return func(*args, **kwargs)
+            except Exception as exc:
+                last_exc = exc
+                if isinstance(exc, transient_exceptions) and attempt < retries:
+                    print(f"Transient error: {exc}; retrying in {retry_delay:.2f}s")
+                    time.sleep(retry_delay)
+                else:
+                    print(f"Error: {exc}; trying next fallback...")
+                    break
     if last_exc:
         raise last_exc
     raise RuntimeError("No callables provided")
@@ -89,13 +114,13 @@ def run_with_fallback(
 def main() -> None:
     """Run the example fallback chain."""
     prompt = "test query"
-    # Simulate rate limiting: wait and retry with fallback.
-    wait_time = 0.5
-    print("Rate limit exceeded, waiting %.2f seconds" % wait_time)
-    time.sleep(wait_time)
-
     backup_model = create_fallback_model("backup", "Backup")
-    result = run_with_fallback([call_model, backup_model, call_fallback], prompt)
+    result = run_with_fallback(
+        [call_model, backup_model, call_fallback],
+        prompt,
+        retries=2,
+        retry_delay=0.2,
+    )
     print(result)
 
 
