@@ -6,6 +6,9 @@ asynchronous interface of `LLMChain`, so the same batch logic can be used
 with any LangChain-compatible LLM, whether from OpenAI, Anthropic, Hugging
 Face, or another provider.
 
+A convenience wrapper, `batch_generate`, provides a simpler interface that
+returns a flat list of generated responses.
+
 The module also includes formatting helpers to present batch results in a
 uniform way, covering both success and error cases, and helper functions
 `print_batch_results` and `display_batch_results` for clean, human-readable
@@ -101,6 +104,44 @@ async def run_batch(
     return results
 
 
+async def batch_generate(
+    prompts: List[str],
+    llm_chain: LLMChain,
+    batch_size: int = 2,
+    max_concurrency: Optional[int] = None,
+) -> List[str]:
+    """Generate responses for a list of prompts using batch inference.
+
+    This convenience wrapper around `run_batch` returns a flat list of
+    generated responses, one per prompt. If a prompt fails, the corresponding
+    entry contains the error message.
+
+    Args:
+        prompts: A list of prompt strings to process.
+        llm_chain: An LLMChain instance with async support.
+        batch_size: Maximum number of prompts to process concurrently per batch.
+        max_concurrency: Maximum number of prompts processed concurrently across
+            all batches.
+
+    Returns:
+        A list of generated responses, one per prompt. Failed prompts are
+        represented by their error message.
+
+    Raises:
+        ValueError: If `prompts` is None or `batch_size` is not a positive integer.
+    """
+    results = await run_batch(
+        prompts,
+        llm_chain,
+        batch_size=batch_size,
+        max_concurrency=max_concurrency,
+    )
+    return [
+        res.get("result") if res.get("success") else res.get("error", "Unknown error")
+        for res in results
+    ]
+
+
 def _format_batch_results(results: List[Dict[str, Union[str, bool]]]) -> str:
     """Format batch inference results into a consistent string.
 
@@ -184,14 +225,14 @@ async def main() -> None:
         "What is the capital of France?",
         "Explain quantum computing in one sentence.",
     ]
-    results = await run_batch(
+    responses = await batch_generate(
         prompts,
         llm_chain,
         batch_size=1,
         max_concurrency=2,
-        # progress_callback is optional; if omitted, show_progress is used
     )
-    display_batch_results(results)
+    for prompt, response in zip(prompts, responses):
+        print(f"Prompt: {prompt}\nResponse: {response}\n")
 
 
 if __name__ == "__main__":
