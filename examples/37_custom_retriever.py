@@ -46,7 +46,7 @@ Usage:
 """
 
 from collections import Counter
-from typing import List
+from typing import List, Optional
 
 from langchain.chat_models import init_chat_model
 from langchain_core.callbacks import (
@@ -196,7 +196,7 @@ class InMemoryCustomRetriever(BaseRetriever):
         return value
 
     def _get_relevant_documents(
-        self, query: str, *, run_manager: CallbackManagerForRetrieverRun
+        self, query: Optional[str], *, run_manager: CallbackManagerForRetrieverRun
     ) -> List[Document]:
         """Retrieve documents relevant to the query.
 
@@ -204,8 +204,10 @@ class InMemoryCustomRetriever(BaseRetriever):
         list of documents most relevant to the query. In this implementation,
         it simply delegates to the underlying vector store's similarity search.
 
-        Empty or whitespace-only queries are handled gracefully and return an
-        empty list.
+        The retriever contract requires that this method always returns a list
+        of `Document` objects, even when the query is empty or no matches are
+        found. Empty or whitespace-only queries are handled gracefully and
+        return an empty list.
 
         Args:
             query: The query string to search for. If `None`, empty, or
@@ -225,7 +227,7 @@ class InMemoryCustomRetriever(BaseRetriever):
         return self.vector_store.similarity_search(query, k=self.k)
 
     async def _aget_relevant_documents(
-        self, query: str, *, run_manager: AsyncCallbackManagerForRetrieverRun
+        self, query: Optional[str], *, run_manager: AsyncCallbackManagerForRetrieverRun
     ) -> List[Document]:
         """Asynchronously retrieve documents relevant to the query.
 
@@ -233,8 +235,10 @@ class InMemoryCustomRetriever(BaseRetriever):
         list of documents most relevant to the query. It delegates to the
         underlying vector store's asynchronous similarity search.
 
-        Empty or whitespace-only queries are handled gracefully and return an
-        empty list.
+        The retriever contract requires that this method always returns a list
+        of `Document` objects, even when the query is empty or no matches are
+        found. Empty or whitespace-only queries are handled gracefully and
+        return an empty list.
 
         Args:
             query: The query string to search for. If `None`, empty, or
@@ -315,15 +319,17 @@ class SimpleInMemoryRetriever(BaseRetriever):
         return len(query_words.intersection(doc_words))
 
     def _get_relevant_documents(
-        self, query: str, *, run_manager: CallbackManagerForRetrieverRun
+        self, query: Optional[str], *, run_manager: CallbackManagerForRetrieverRun
     ) -> List[Document]:
         """Retrieve documents relevant to the query.
 
         This method is called by `BaseRetriever.invoke` and returns the top
         `k` documents with the highest word-overlap scores.
 
-        Empty or whitespace-only queries are handled gracefully and return an
-        empty list.
+        The retriever contract requires that this method always returns a list
+        of `Document` objects, even when the query is empty or no matches are
+        found. Empty or whitespace-only queries are handled gracefully and
+        return an empty list.
 
         Args:
             query: The query string to search for. If `None`, empty, or
@@ -349,7 +355,7 @@ class SimpleInMemoryRetriever(BaseRetriever):
         return [doc for _, _, doc in scored[: self.k]]
 
     async def _aget_relevant_documents(
-        self, query: str, *, run_manager: AsyncCallbackManagerForRetrieverRun
+        self, query: Optional[str], *, run_manager: AsyncCallbackManagerForRetrieverRun
     ) -> List[Document]:
         """Asynchronously retrieve documents relevant to the query.
 
@@ -358,8 +364,10 @@ class SimpleInMemoryRetriever(BaseRetriever):
         is purely in-memory and synchronous, this method simply calls the
         synchronous implementation.
 
-        Empty or whitespace-only queries are handled gracefully and return an
-        empty list.
+        The retriever contract requires that this method always returns a list
+        of `Document` objects, even when the query is empty or no matches are
+        found. Empty or whitespace-only queries are handled gracefully and
+        return an empty list.
 
         Args:
             query: The query string to search for. If `None`, empty, or
