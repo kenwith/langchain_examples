@@ -3,9 +3,9 @@
 This example demonstrates how to add a reranking step to improve retrieval quality.
 It uses a cross-encoder model to rerank documents retrieved by a vector store.
 The example includes helper functions `build_reranker` and `rerank_documents` to make
-the reranking step easy to reuse, plus `format_documents`, `format_results`, and
-`print_results` for readable output. It also evaluates retrieval quality before and
-after reranking.
+the reranking step easy to reuse, plus `format_documents`, `format_results`,
+`print_results`, and `print_top_results` for readable output. It also evaluates
+retrieval quality before and after reranking.
 """
 
 from typing import Callable, List, Optional, Sequence, Set, Tuple
@@ -154,16 +154,35 @@ def format_documents(documents: Sequence[Document]) -> str:
     return format_results(documents)
 
 
+def print_top_results(
+    title: str,
+    documents: Sequence[Document],
+    scores: Optional[Sequence[Optional[float]]] = None,
+) -> None:
+    """Print a title and formatted documents with scores.
+
+    Args:
+        title: The title to print before the documents.
+        documents: The documents to format and print.
+        scores: Optional parallel list of scores to display. If omitted,
+            scores are read from document metadata when present.
+    """
+    print(title)
+    print(format_results(documents, scores))
+    print()
+
+
 def print_results(title: str, documents: Sequence[Document]) -> None:
     """Print a title and formatted documents.
+
+    This is a convenience wrapper around `print_top_results` for documents
+    without an explicit score list.
 
     Args:
         title: The title to print before the documents.
         documents: The documents to format and print.
     """
-    print(title)
-    print(format_documents(documents))
-    print()
+    print_top_results(title, documents)
 
 
 def precision_at_k(
@@ -243,9 +262,7 @@ def main() -> None:
     # Rerank the retrieved documents using the convenience helper
     reranked_docs, rerank_scores = rerank_documents(query, initial_docs, top_k=2)
 
-    print("=== After Reranking ===")
-    print(format_results(reranked_docs, rerank_scores))
-    print()
+    print_top_results("=== After Reranking ===", reranked_docs, rerank_scores)
     print(f"Precision@2 (reranked): {precision_at_k(reranked_docs, relevant_sources, 2):.2f}")
     print()
 
