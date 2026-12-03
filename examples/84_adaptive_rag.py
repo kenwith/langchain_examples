@@ -217,31 +217,34 @@ def build_graph(llm, retriever):
     # ------------------------------------------------------------------
     # Conditional edges
     # ------------------------------------------------------------------
+    def decide_route(route: str, reason: str | None = None) -> str:
+        """Log the selected route and return it for the graph."""
+        if reason:
+            logger.info("Routing: %s (%s)", route, reason)
+        else:
+            logger.info("Routing: %s", route)
+        return route
+
     def decide_to_generate(state):
         """If no relevant documents, rewrite the query; otherwise generate."""
         if len(state["documents"]) == 0:
-            logger.info("Routing: no relevant documents -> transform_query")
-            return "transform_query"
-        logger.info(
-            "Routing: %d relevant document(s) -> generate",
-            len(state["documents"]),
+            return decide_route("transform_query", "no relevant documents")
+        return decide_route(
+            "generate",
+            f"{len(state['documents'])} relevant document(s)",
         )
-        return "generate"
 
     def decide_to_finish(state):
         """If answer is grounded or max iterations reached, finish; else rewrite."""
         if state["grounded"] or state["iterations"] >= max_iterations:
-            logger.info(
-                "Routing: grounded=%s, iterations=%d -> end",
-                state["grounded"],
-                state["iterations"],
+            return decide_route(
+                "end",
+                f"grounded={state['grounded']}, iterations={state['iterations']}",
             )
-            return "end"
-        logger.info(
-            "Routing: not grounded, iterations=%d -> transform_query",
-            state["iterations"],
+        return decide_route(
+            "transform_query",
+            f"not grounded, iterations={state['iterations']}",
         )
-        return "transform_query"
 
     # ------------------------------------------------------------------
     # Build graph
