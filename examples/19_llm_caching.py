@@ -5,6 +5,13 @@ This example demonstrates how to use LangChain's LLM caching mechanism,
 track cache hits and misses with a custom counting cache, and clear the
 cache when needed.
 
+Cache scope:
+The LLM cache is set globally for the process. Once set via `set_llm_cache`,
+all LLM instances share the same cache. Cache entries persist across calls
+until explicitly cleared. Clearing the cache removes all entries and resets
+hit/miss counters, so subsequent calls behave as cache misses. This example
+uses a custom CountingCache to illustrate cache behavior and statistics.
+
 Available cache backends in LangChain:
 - InMemoryCache: Stores entries in memory (default if not specified).
 - SQLiteCache: Persists cache entries in a SQLite database.
@@ -79,7 +86,11 @@ def print_cache_stats(cache: CountingCache):
 
 
 def clear_cache(cache: CountingCache):
-    """Clear the cache contents and reset hit/miss counters."""
+    """Clear the cache contents and reset hit/miss counters.
+
+    This affects the global cache scope: all LLM instances using this
+    cache will see an empty cache after this call.
+    """
     print("Clearing cache...")
     cache.clear()
 
