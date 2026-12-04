@@ -22,6 +22,11 @@ from langgraph.graph import StateGraph, START, END
 # Child graph: Summarize a single piece of text
 # ---------------------------------------------------------------------------
 
+# The child graph defines its own state schema (ChildState). It expects an
+# input dictionary with a 'text' key and produces an output dictionary with a
+# 'summary' key. When the parent graph invokes the child, it passes only the
+# keys that the child requires, and receives back the child's full state after
+# execution. The parent can then read the 'summary' field from that result.
 class ChildState(TypedDict):
     """State for the child summarization graph."""
     text: str
@@ -39,7 +44,10 @@ def summarize_text(state: ChildState) -> dict:
     return {"summary": response.content}
 
 
-# Build the child graph
+# Build the child graph. The child graph is compiled and then used as a
+# standalone component. Its state is isolated from the parent's state; the
+# parent must explicitly pass the required input keys and explicitly extract
+# the output keys it needs.
 child_graph = StateGraph(ChildState)
 child_graph.add_node("summarize", summarize_text)
 child_graph.add_edge(START, "summarize")
@@ -51,6 +59,11 @@ child_compiled = child_graph.compile()
 # Parent graph: Split a document, summarize each chunk, combine summaries
 # ---------------------------------------------------------------------------
 
+# The parent graph maintains its own state (ParentState). It uses the 'chunks'
+# field to hold the split text pieces, and the 'summaries' field to collect the
+# results from each child invocation. The child graph's state is not merged
+# into the parent's state automatically; the parent must explicitly copy the
+# relevant output (e.g., 'summary') into its own state.
 class ParentState(TypedDict):
     """State for the parent graph that orchestrates the child graph."""
     text: str
@@ -66,9 +79,17 @@ def split_text(state: ParentState) -> dict:
 
 
 def summarize_chunks(state: ParentState) -> dict:
-    """Summarize each chunk using the child graph."""
+    """Summarize each chunk using the child graph.
+
+    For each chunk, the parent invokes the child graph with a dictionary that
+    contains only the 'text' key (the chunk). The child graph runs its nodes
+    and returns its final state, which includes the 'summary' key. The parent
+    then extracts that summary and appends it to its own 'summaries' list.
+    """
     summaries = []
     for chunk in state["chunks"]:
+        # Pass the chunk as the child's input state. The child graph will
+        # execute and return a dictionary with 'text' and 'summary' keys.
         result = child_compiled.invoke({"text": chunk})
         summaries.append(result["summary"])
     return {"summaries": summaries}
