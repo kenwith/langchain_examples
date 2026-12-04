@@ -3,12 +3,28 @@
 This module demonstrates how to create and run basic LangChain chains.
 It includes examples of LLMChain, SimpleSequentialChain, and SequentialChain.
 
-Provider selection:
-The LLM provider can be selected by setting the ``LLM_PROVIDER`` environment
-variable to one of the supported values (e.g., "openai", "anthropic").
-Credentials for the selected provider should be supplied through the
-corresponding environment variables (e.g., ``OPENAI_API_KEY``,
-``ANTHROPIC_API_KEY``). If no provider is specified, OpenAI is used by default.
+Provider-agnostic setup:
+The example is designed to work with multiple LLM providers through LangChain's
+unified LLM interface. The provider is selected by setting the ``LLM_PROVIDER``
+environment variable to one of the supported values. Currently supported values
+are "openai" and "anthropic". If the variable is not set, the default provider
+is "openai".
+
+Credentials for the selected provider must be supplied via the corresponding
+environment variables. For OpenAI, set ``OPENAI_API_KEY``. For Anthropic, set
+``ANTHROPIC_API_KEY``. No API keys are hardcoded in this module; all credentials
+are read from the environment at runtime.
+
+Usage:
+To run the examples with the default provider (OpenAI), simply execute the
+module. To use a different provider, set the ``LLM_PROVIDER`` environment
+variable before running. Example:
+
+    LLM_PROVIDER=anthropic python examples/01_basic_chains.py
+
+The module will then create the appropriate LangChain LLM instance and use it
+for all chain examples. This abstraction allows the same chain logic to work
+across providers without code changes.
 """
 
 import os
