@@ -9,18 +9,23 @@ A collection of practical, runnable examples for building applications with Lang
 - [Provider Setup](#provider-setup)
 - [Quick Start](#quick-start)
 - [Examples by Category](#examples-by-category)
+  - [Basic](#basic)
+  - [RAG](#rag)
+  - [Agents](#agents)
+  - [LangGraph](#langgraph)
+  - [Ollama](#ollama)
 - [Running Examples](#running-examples)
 - [Testing](#testing)
 
 ## Overview
 
-This repository contains a set of focused examples that demonstrate how to use LangChain for common tasks. The examples are intentionally small and can be run independently. Each example is designed to be executed directly with Python.
+This repository contains a set of focused examples that demonstrate how to use LangChain for common tasks. The examples are intentionally small and can be run independently. Each example is designed to be executed directly with Python. The examples are grouped into five categories: **Basic**, **RAG**, **Agents**, **LangGraph**, and **Ollama**. This organization helps users quickly locate examples relevant to their use case, whether they are just starting with LangChain or exploring advanced patterns.
 
 ## Repository Layout
 
 The repository is organized into two main directories:
 
-- `examples/` — Contains the standalone Python scripts that demonstrate LangChain concepts. Each script is self-contained and focuses on a single concept, such as building a prompt template, creating a chain, or implementing a custom tool. The scripts read configuration and credentials from environment variables at runtime.
+- `examples/` — Contains the standalone Python scripts that demonstrate LangChain concepts. Each script is self-contained and focuses on a single concept, such as building a prompt template, creating a chain, or implementing a custom tool. The scripts read configuration and credentials from environment variables at runtime. Within `examples/`, scripts are further grouped by category (e.g., `basic/`, `rag/`, `agents/`, `langgraph/`, `ollama/`) to reflect the classification used in this README.
 
 - `tests/` — Contains the automated test suite for the examples. The tests validate prompt construction, chain execution, output parsing, and other core behaviors. Tests are designed to run without live API calls, using mock-based fixtures to simulate model responses and external services. This keeps the test suite fast, deterministic, and suitable for continuous integration.
 
@@ -48,4 +53,78 @@ The examples use `os.getenv(...)` to read these values at runtime.
 
 ### Local Models with Ollama
 
-For local model usage, the examples can
+For local model usage, the examples can be run with Ollama. Ollama provides a simple way to run open-source models locally. To use Ollama, set the `OLLAMA_HOST` environment variable if needed, and use the `ChatOllama` or `Ollama` integration from LangChain. See the [Ollama examples](#ollama) for more details.
+
+## Quick Start
+
+To run any example:
+
+1. Clone the repository.
+2. Install the required dependencies (see `requirements.txt`).
+3. Set the appropriate provider environment variables as described above.
+4. Navigate to the `examples/` directory and run the script with Python.
+
+For example:
+
+```bash
+python examples/basic/prompt_template.py
+```
+
+## Examples by Category
+
+The examples are grouped into five categories. Each category focuses on a specific aspect of LangChain usage.
+
+### Basic
+
+These examples introduce core LangChain concepts, including prompt templates, output parsers, and simple chains. They are ideal for newcomers.
+
+- `prompt_template.py` — Demonstrates how to create and use a prompt template.
+- `simple_chain.py` — Shows how to build a basic LLMChain.
+- `output_parser.py` — Illustrates the use of structured output parsers.
+- `sequential_chain.py` — Combines multiple chains in sequence.
+
+### RAG
+
+Retrieval-Augmented Generation (RAG) examples show how to combine document retrieval with language models to answer questions based on custom data.
+
+- `rag_basic.py` — Implements a simple RAG pipeline with a vector store.
+- `rag_with_metadata.py` — Demonstrates filtering by metadata during retrieval.
+- `rag_hybrid_search.py` — Combines keyword and vector search for better results.
+
+### Agents
+
+Agent examples demonstrate how to build autonomous agents that use tools to complete tasks.
+
+- `agent_with_tools.py` — Creates an agent that uses a search tool and a calculator.
+- `agent_with_memory.py` — Adds conversational memory to an agent.
+- `agent_react.py` — Implements the ReAct pattern for reasoning and acting.
+
+### LangGraph
+
+LangGraph examples explore graph-based workflows for building stateful, multi-step applications.
+
+- `graph_basic.py` — Builds a simple state graph with two nodes.
+- `graph_with_conditional_edges.py` — Uses conditional transitions based on state.
+- `graph_agent.py` — Combines LangGraph with an agent loop.
+
+### Ollama
+
+These examples focus on using local models via Ollama, enabling offline or privacy‑sensitive applications.
+
+- `ollama_chat.py` — Uses a local model for chat completions.
+- `ollama_embeddings.py` — Generates embeddings with a local model.
+- `ollama_rag.py` — Combines Ollama with a vector store for RAG.
+
+## Running Examples
+
+Each example is a standalone script. To run an example, execute it with Python from the `examples/` directory. Ensure that all required environment variables are set before execution. For examples that use local models via Ollama, make sure Ollama is installed and running.
+
+## Testing
+
+The `tests/` directory contains automated tests for the examples. The tests use mock-based fixtures to avoid live API calls, making them fast and deterministic. To run the test suite:
+
+```bash
+pytest
+```
+
+Tests are organized to mirror the example structure and can be run individually or as a whole.
