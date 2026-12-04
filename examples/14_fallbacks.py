@@ -3,9 +3,9 @@ Example: Fallback Chains for Model Errors.
 
 This example demonstrates how to use the `run_with_fallback` helper to
 handle errors from a model by trying a sequence of fallback callables.
-If the primary model call raises an exception (e.g., rate limit, timeout),
-the helper catches the error and invokes the next callable in the chain.
-This pattern is useful for building robust LLM applications that can
+If the primary model call raises an expected exception (e.g., rate limit,
+timeout), the helper catches the error and invokes the next callable in the
+chain. This pattern is useful for building robust LLM applications that can
 gracefully degrade when a model provider fails.
 
 Fallback model selection:
@@ -17,7 +17,16 @@ Fallback model selection:
 - The `create_fallback_model` helper can generate simple fallback callables
   with a custom name and response prefix, which is convenient for testing
   and for scenarios where a lightweight response is acceptable.
-- If all fallbacks fail, the last exception is re-raised.
+- If all fallbacks fail, the last expected exception is re-raised.
+
+Provider-specific errors:
+When integrating with real model providers, the exception types raised by
+the provider should be listed in `expected_exceptions` (and, if transient,
+in `transient_exceptions`). For example, the OpenAI SDK raises
+`openai.RateLimitError`, `openai.APITimeoutError`, and
+`openai.APIConnectionError`. Including provider-specific exceptions ensures
+that only known failure modes trigger fallbacks, while unexpected bugs
+propagate immediately and are not masked.
 """
 
 import time
@@ -63,6 +72,7 @@ def run_with_fallback(
     *args: Any,
     retries: int = 2,
     retry_delay: float = 0.5,
+    expected_exceptions: tuple[type[Exception], ...] = (RateLimitError,),
     transient_exceptions: tuple[type[Exception], ...] = (RateLimitError,),
     **kwargs: Any,
 ) -> Any:
@@ -70,23 +80,29 @@ def run_with_fallback(
     Try each callable in `funcs` in order, retrying on transient errors.
 
     For each callable, the active fallback is logged before invocation.
-    If a callable raises an exception listed in `transient_exceptions`,
-    it is retried up to `retries` times with a `retry_delay` between attempts.
-    After retries are exhausted, or if a non-transient exception occurs,
-    the next callable in the sequence is tried.
+    If a callable raises an exception listed in `expected_exceptions`, it is
+    considered a fallback-worthy failure. If that exception is also listed in
+    `transient_exceptions`, it is retried up to `retries` times with a
+    `retry_delay` between attempts. After retries are exhausted, or if a
+    non-transient expected exception occurs, the next callable in the sequence
+    is tried. Any exception not listed in `expected_exceptions` is re-raised
+    immediately.
 
     Args:
         funcs: A sequence of callables to try.
         *args, **kwargs: Arguments passed to each callable.
         retries: Number of retries for transient errors on each callable.
         retry_delay: Seconds to wait between retries.
-        transient_exceptions: Exception types considered transient.
+        expected_exceptions: Exception types that should trigger fallback.
+        transient_exceptions: Subset of `expected_exceptions` that are
+            considered transient and eligible for retries.
 
     Returns:
         The result of the first callable that succeeds.
 
     Raises:
-        The last exception if all callables fail.
+        The last expected exception if all callables fail.
+        Any unexpected exception immediately.
     """
     last_exc: Exception | None = None
     for func in funcs:
@@ -99,6 +115,8 @@ def run_with_fallback(
             try:
                 return func(*args, **kwargs)
             except Exception as exc:
+                if not isinstance(exc, expected_exceptions):
+                    raise
                 last_exc = exc
                 if isinstance(exc, transient_exceptions) and attempt < retries:
                     print(f"Transient error: {exc}; retrying in {retry_delay:.2f}s")
