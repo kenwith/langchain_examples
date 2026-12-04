@@ -22,6 +22,8 @@ from langchain.chains import LLMChain
 from langchain.llms import OpenAI
 from langchain.prompts import PromptTemplate
 
+BatchResult = Dict[str, Union[str, bool]]
+
 
 async def run_batch(
     prompts: List[str],
@@ -29,7 +31,7 @@ async def run_batch(
     batch_size: int = 2,
     max_concurrency: Optional[int] = None,
     progress_callback: Optional[Callable[[int, int], None]] = None,
-) -> List[Dict[str, Union[str, bool]]]:
+) -> List[BatchResult]:
     """Process multiple inputs in batches using asyncio.
 
     Args:
@@ -83,7 +85,7 @@ async def run_batch(
     if progress_callback is None:
         progress_callback = show_progress
 
-    async def process_prompt(prompt: str) -> Dict[str, Union[str, bool]]:
+    async def process_prompt(prompt: str) -> BatchResult:
         try:
             if semaphore is not None:
                 async with semaphore:
@@ -94,7 +96,7 @@ async def run_batch(
         except Exception as e:
             return {"prompt": prompt, "error": str(e), "success": False}
 
-    results = []
+    results: List[BatchResult] = []
     for start in range(0, total, effective_batch_size):
         batch = prompts[start:start + effective_batch_size]
         batch_results = await asyncio.gather(*(process_prompt(p) for p in batch))
@@ -142,7 +144,7 @@ async def batch_generate(
     ]
 
 
-def _format_batch_results(results: List[Dict[str, Union[str, bool]]]) -> str:
+def _format_batch_results(results: List[BatchResult]) -> str:
     """Format batch inference results into a consistent string.
 
     Args:
@@ -151,7 +153,7 @@ def _format_batch_results(results: List[Dict[str, Union[str, bool]]]) -> str:
     Returns:
         A formatted string with one numbered entry per result.
     """
-    lines = []
+    lines: List[str] = []
     for idx, res in enumerate(results, start=1):
         if res.get("success"):
             lines.append(f"{idx}. Prompt: {res['prompt']}\n   Result: {res['result']}")
@@ -160,7 +162,7 @@ def _format_batch_results(results: List[Dict[str, Union[str, bool]]]) -> str:
     return "\n".join(lines)
 
 
-def format_batch_results(results: List[Dict[str, Union[str, bool]]]) -> str:
+def format_batch_results(results: List[BatchResult]) -> str:
     """Format batch inference results into a consistent string.
 
     This is a public wrapper around the internal `_format_batch_results`
@@ -175,7 +177,7 @@ def format_batch_results(results: List[Dict[str, Union[str, bool]]]) -> str:
     return _format_batch_results(results)
 
 
-def print_batch_results(results: List[Dict[str, Union[str, bool]]]) -> None:
+def print_batch_results(results: List[BatchResult]) -> None:
     """Print batch inference results in a clean, numbered format.
 
     This helper prints only the formatted results, without an additional
@@ -188,7 +190,7 @@ def print_batch_results(results: List[Dict[str, Union[str, bool]]]) -> None:
     print(format_batch_results(results))
 
 
-def display_batch_results(results: List[Dict[str, Union[str, bool]]]) -> None:
+def display_batch_results(results: List[BatchResult]) -> None:
     """Display batch inference results in a clean, human-readable format.
 
     This function prints a header, each result (or error), and a summary
@@ -217,15 +219,15 @@ def show_progress(completed: int, total: int) -> None:
 
 async def main() -> None:
     """Run a sample batch inference."""
-    llm = OpenAI(temperature=0)
-    prompt_template = PromptTemplate.from_template("Question: {question}\nAnswer:")
-    llm_chain = LLMChain(llm=llm, prompt=prompt_template)
+    llm: OpenAI = OpenAI(temperature=0)
+    prompt_template: PromptTemplate = PromptTemplate.from_template("Question: {question}\nAnswer:")
+    llm_chain: LLMChain = LLMChain(llm=llm, prompt=prompt_template)
 
-    prompts = [
+    prompts: List[str] = [
         "What is the capital of France?",
         "Explain quantum computing in one sentence.",
     ]
-    responses = await batch_generate(
+    responses: List[str] = await batch_generate(
         prompts,
         llm_chain,
         batch_size=1,
