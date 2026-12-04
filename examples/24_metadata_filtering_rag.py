@@ -16,18 +16,24 @@ search kwargs. Additionally, the ``build_metadata_filter`` helper constructs
 filter expressions from explicit criteria or a simple user input string, and
 the ``build_filter_from_query`` helper derives metadata filters from simple
 query keywords, making it easy to filter directly from natural language input.
+
+Finally, the example demonstrates the ``SelfQueryRetriever``, which uses an LLM
+to translate a natural language query into a search query and a metadata filter,
+allowing filtering without explicitly constructing the filter expression.
 """
 
 # ------------------------------------------------------------------
 # | Example # | 24                                                |
 # | Title     | Metadata Filtering RAG                            |
 # | Purpose   | Show RAG with metadata filtering on vector store  |
-# |           | retrieval.                                        |
+# |           | retrieval, including self-query retriever.        |
 # ------------------------------------------------------------------
 
 import os
 
+from langchain.chains.query_constructor.base import AttributeInfo
 from langchain.chat_models import init_chat_model
+from langchain.retrievers import SelfQueryRetriever
 from langchain_community.embeddings import FakeEmbeddings
 from langchain_core.documents import Document
 from langchain_core.vectorstores import InMemoryVectorStore
@@ -157,6 +163,38 @@ def build_filtered_retriever(vectorstore, filter_dict=None, k=3, user_input=None
     return vectorstore.as_retriever(search_kwargs={"filter": filter_dict, "k": k})
 
 
+def build_self_query_retriever(vectorstore, llm):
+    """Build a self-query retriever that extracts metadata filters from natural language.
+
+    The retriever uses the provided LLM to construct a search query and a
+    metadata filter from a user's natural language input. The metadata fields
+    are described with ``AttributeInfo`` so the LLM knows how to map terms in
+    the query to the available metadata keys.
+    """
+    metadata_field_info = [
+        AttributeInfo(
+            name="category",
+            description="The industry category of the company: technology, finance, or health",
+            type="string",
+        ),
+        AttributeInfo(
+            name="year",
+            description="The year associated with the document",
+            type="integer",
+        ),
+    ]
+    document_content_description = (
+        "Information about a company, including its industry and activities"
+    )
+    return SelfQueryRetriever.from_llm(
+        llm,
+        vectorstore,
+        document_content_description,
+        metadata_field_info,
+        k=2,
+    )
+
+
 def generate_answer(query, context_documents):
     """Generate an answer using the chat model and retrieved context."""
     model = init_chat_model("gpt-4o-mini", model_provider="openai", temperature=0)
@@ -200,12 +238,30 @@ def main():
         print(f"- {doc.page_content} (category: {doc.metadata['category']})")
 
     if not os.getenv("OPENAI_API_KEY"):
-        print("Warning: OPENAI_API_KEY not set. The chat model will not work.")
+        print("Warning: OPENAI_API_KEY not set. The chat model and self-query retriever will not work.")
         return
 
-    print("Generating answer...")
+    print("Generating answer for filtered retriever...")
     answer = generate_answer(query, retrieved)
     print(f"Answer: {answer}")
+
+    print("\n--- Self-Query Retriever Demonstration ---")
+    print("Initializing chat model...")
+    model = init_chat_model("gpt-4o-mini", model_provider="openai", temperature=0)
+
+    print("Building self-query retriever...")
+    self_query_retriever = build_self_query_retriever(vectorstore, model)
+
+    self_query_input = "What technology companies are mentioned?"
+    print(f"Retrieving with self-query retriever for query: {self_query_input}")
+    self_query_results = self_query_retriever.invoke(self_query_input)
+    print(f"Retrieved {len(self_query_results)} documents:")
+    for doc in self_query_results:
+        print(f"- {doc.page_content} (category: {doc.metadata['category']}, year: {doc.metadata['year']})")
+
+    print("Generating answer from self-query results...")
+    self_query_answer = generate_answer(self_query_input, self_query_results)
+    print(f"Answer: {self_query_answer}")
 
 
 if __name__ == "__main__":
