@@ -16,7 +16,7 @@ def rrf_score(
     Compute the Reciprocal Rank Fusion (RRF) contribution for a single item.
 
     Args:
-        rank: Zero-based rank of the item in its ranked list.
+        rank: One-based rank of the item in its ranked list.
         k: RRF constant (default 60).
         weight: Weight for this ranked list (default 1.0).
         normalized_score: Optional normalized score in [0, 1] to incorporate
@@ -25,7 +25,7 @@ def rrf_score(
     Returns:
         The RRF contribution for the item.
     """
-    base = 1.0 / (k + rank + 1)
+    base = 1.0 / (k + rank)
     if normalized_score is not None:
         base += normalized_score * 0.01
     return weight * base
@@ -75,7 +75,7 @@ def fuse_documents(
     fused_scores = {}
     for weight, ranked_list in zip(weights, normalized_lists):
         for rank, (doc_id, score) in enumerate(ranked_list):
-            contribution = rrf_score(rank, k, weight, score)
+            contribution = rrf_score(rank + 1, k, weight, score)
             if doc_id in fused_scores:
                 fused_scores[doc_id] += contribution
             else:
