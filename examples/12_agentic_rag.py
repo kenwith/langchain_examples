@@ -13,8 +13,9 @@ The system is composed of the following parts:
   about LangChain concepts. The vector store is created by create_vectorstore()
   and exposed as a retriever by build_retriever().
 - A retriever tool (create_retriever_tool()) that wraps the retriever with a
-  retry decorator. The tool accepts a natural-language query, retrieves the
-  top-k matching chunks, and returns them along with their metadata (source,
+  retry decorator. The tool accepts a natural-language query, rewrites it
+  into a standalone search query using a chat model, retrieves the top-k
+  matching chunks, and returns them along with their metadata (source,
   title, URL) as the observation for the agent.
 - A ReAct agent (create_agent()) that uses a prompt enforcing the
   Thought/Action/Action Input/Observation loop. The agent is powered by a
@@ -33,8 +34,9 @@ The agentic RAG loop works as follows:
    context to answer the question.
 3. If context is needed, the agent emits an Action that calls the retriever
    tool with a search query.
-4. The retriever tool searches the FAISS vector store and returns the most
-   relevant document chunks as the Observation.
+4. The retriever tool rewrites the query to improve retrieval relevance,
+   searches the FAISS vector store, and returns the most relevant document
+   chunks as the Observation.
 5. The agent reads the Observation and either:
    - calls the retriever tool again with a refined query, or
    - produces a Final Answer grounded in the retrieved context.
@@ -173,19 +175,50 @@ def build_retriever():
     return vectorstore.as_retriever(search_kwargs={"k": 3})
 
 
-def create_retriever_tool() -> Tool:
+def rewrite_query(query: str, llm) -> str:
+    """Rewrite a user query into a standalone search query.
+
+    The rewritten query is more likely to retrieve relevant document chunks
+    from the vector store because it focuses on key concepts and removes
+    conversational phrasing.
+
+    Args:
+        query: The original query from the agent.
+        llm: A chat model used for rewriting.
+
+    Returns:
+        A rewritten query string.
+    """
+    prompt = PromptTemplate.from_template(
+        "Rewrite the following question as a concise, keyword-focused search "
+        "query for a documentation retrieval system. Preserve all important "
+        "terms and remove conversational filler.\n\n"
+        "Original question: {query}\n\n"
+        "Rewritten query:"
+    )
+    response = llm.invoke(prompt.format(query=query))
+    # The response may be a string or an AIMessage with content
+    if hasattr(response, "content"):
+        return response.content.strip()
+    return str(response).strip()
+
+
+def create_retriever_tool(llm=None) -> Tool:
     """Create a retriever tool that searches the vector store.
 
-    The tool is called by the agent during the ReAct loop. It embeds the
-    query, retrieves the top-k matching documents from FAISS, and returns
-    the formatted chunks as the observation for the agent to reason over.
-    Each chunk includes its full metadata (source, title, URL) so the agent
-    can cite it in the final answer.
+    The tool is called by the agent during the ReAct loop. It optionally
+    rewrites the query for retrieval relevance, embeds the query, retrieves
+    the top-k matching documents from FAISS, and returns the formatted chunks
+    as the observation for the agent to reason over. Each chunk includes its
+    full metadata (source, title, URL) so the agent can cite it in the final
+    answer.
     """
     retriever = build_retriever()
 
     @retry(max_retries=3, base_delay=0.5, backoff_factor=2.0)
     def search(query: str) -> str:
+        if llm is not None:
+            query = rewrite_query(query, llm)
         docs = retriever.invoke(query)
         if not docs:
             return (
@@ -297,7 +330,7 @@ def build_agent() -> AgentExecutor:
     # another provider via init_chat_model.
     llm = init_chat_model("gpt-4o-mini", temperature=0)
 
-    retriever_tool = create_retriever_tool()
+    retriever_tool = create_retriever_tool(llm=llm)
     tools = [retriever_tool]
 
     agent = create_agent(llm, tools)
