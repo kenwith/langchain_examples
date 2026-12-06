@@ -20,21 +20,24 @@ Nodes update state by returning a dictionary with only the keys they modify.
 For example, the retrieve node records a retrieval step, while the generate node
 uses the accumulated state to produce the final answer.
 
-The workflow includes two conditional edges that allow dynamic routing based on
-the query text. The first occurs after retrieval: if the query contains the word
-"summary", it routes to a summarize node; otherwise it continues to the generate
-node. The second occurs after generation: if the query contains the word
-"complex", the answer is routed to a refine node for additional processing;
-otherwise the workflow terminates. These branches demonstrate how LangGraph can
-decide the next step based on state.
+Conditional transitions are handled by a single `route_after_node` function.
+This function receives the current state and the name of the node that just
+executed, and returns the next node name. The workflow includes two conditional
+edges that use this function. The first occurs after retrieval: if the query
+contains the word "summary", it routes to a summarize node; otherwise it
+continues to the generate node. The second occurs after generation: if the query
+contains the word "complex", the answer is routed to a refine node for additional
+processing; otherwise the workflow terminates. Centralizing the routing logic in
+one function makes the conditional transitions easier to inspect and modify.
 
 The `build_graph()` function compiles the workflow into a reusable graph object,
 and the `WorkflowState` TypedDict provides an explicit state schema that can be
 instantiated and tested independently.
 """
 
-from typing import Annotated, List, NotRequired, TypedDict
+from functools import partial
 from operator import add
+from typing import Annotated, List, NotRequired, TypedDict
 
 from langgraph.graph import StateGraph, END
 
@@ -81,18 +84,19 @@ def refine_node(state: WorkflowState) -> WorkflowStateUpdate:
     }
 
 
-def route_after_retrieve(state: WorkflowState) -> str:
-    """Decide whether to summarize or generate a full answer."""
-    if "summary" in state["query"].lower():
-        return "summarize"
-    return "generate"
+def route_after_node(state: WorkflowState, node: str) -> str:
+    """Return the next node to transition to after a given node."""
+    if node == "retrieve":
+        if "summary" in state["query"].lower():
+            return "summarize"
+        return "generate"
 
+    if node == "generate":
+        if "complex" in state["query"].lower():
+            return "refine"
+        return "end"
 
-def route_after_generate(state: WorkflowState) -> str:
-    """Decide whether to refine the answer or end the workflow."""
-    if "complex" in state["query"].lower():
-        return "refine"
-    return "end"
+    raise ValueError(f"Unknown node for routing: {node}")
 
 
 def build_graph():
@@ -109,7 +113,7 @@ def build_graph():
     # Conditional edge from retrieve to either summarize or generate.
     graph.add_conditional_edges(
         "retrieve",
-        route_after_retrieve,
+        partial(route_after_node, node="retrieve"),
         {
             "summarize": "summarize",
             "generate": "generate",
@@ -119,7 +123,7 @@ def build_graph():
     # Conditional edge from generate to either refine or END.
     graph.add_conditional_edges(
         "generate",
-        route_after_generate,
+        partial(route_after_node, node="generate"),
         {
             "refine": "refine",
             "end": END,
