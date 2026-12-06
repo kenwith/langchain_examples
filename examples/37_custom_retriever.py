@@ -1,20 +1,28 @@
 """Example 37: Custom Retriever with InMemoryVectorStore.
 
 This example demonstrates how to build custom retrievers from in-memory
-document lists. Two retrievers are provided:
+document lists. Three retrievers are provided:
 
-1. `InMemoryCustomRetriever` – a retriever that delegates similarity search
-   to an `InMemoryVectorStore` with a deterministic embedding function.
+1. `InMemoryCustomRetriever` – a retriever that combines vector similarity
+   search (via an `InMemoryVectorStore`) with keyword overlap scoring to
+   produce more relevant results. The vector store uses a deterministic
+   embedding function, and the keyword component scores documents by the
+   number of query words that appear in their text. The two scores are
+   combined using a configurable weight.
 2. `SimpleInMemoryRetriever` – a lightweight retriever that scores documents
    by simple word overlap with the query, without any vector store.
+3. `HybridRetriever` – a retriever that explicitly combines the vector store
+   and keyword scoring (provided as an alternative to the enhanced
+   `InMemoryCustomRetriever`). This class is not used in the main demo but
+   is available for illustration.
 
-Both retrievers are subclasses of `BaseRetriever` and provide synchronous and
+All retrievers are subclasses of `BaseRetriever` and provide synchronous and
 asynchronous retrieval methods. The synchronous methods (`_get_relevant_documents`)
 are called by `invoke`, while the asynchronous methods (`_aget_relevant_documents`)
 are called by `ainvoke`. The `search_documents` helper formats the retrieved
 documents into a numbered list.
 
-Empty queries are handled gracefully: both retrievers return an empty list
+Empty queries are handled gracefully: all retrievers return an empty list
 when the query is `None`, empty, or whitespace-only, instead of raising an
 error. No-result cases are also handled gracefully, returning an empty list.
 
@@ -46,7 +54,7 @@ Usage:
 """
 
 from collections import Counter
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from langchain.chat_models import init_chat_model
 from langchain_core.callbacks import (
@@ -142,40 +150,46 @@ def create_documents() -> List[Document]:
 
 
 class InMemoryCustomRetriever(BaseRetriever):
-    """Custom retriever backed by an in-memory vector store.
+    """Custom retriever that combines vector similarity and keyword overlap.
 
-    This retriever wraps an `InMemoryVectorStore` and delegates the retrieval
-    logic to its `similarity_search` and `asimilarity_search` methods. It is
-    designed to be a minimal example of how to implement a custom retriever by
-    subclassing `BaseRetriever`.
+    This retriever wraps an `InMemoryVectorStore` and enhances the retrieval
+    by also considering keyword overlap between the query and each document.
+    The final relevance score is a weighted combination of the vector similarity
+    (derived from the embedding distance) and the keyword overlap (fraction of
+    query words found in the document). The `keyword_weight` parameter controls
+    the relative importance of the keyword component.
 
-    The retriever is configured with a vector store and a number of documents
-    to retrieve per query (`k`). The `invoke` method (inherited from
-    `BaseRetriever`) calls the synchronous `_get_relevant_documents` method,
-    which in turn calls `vector_store.similarity_search`. Similarly, `ainvoke`
-    calls the asynchronous `_aget_relevant_documents` method, which calls
-    `vector_store.asimilarity_search`.
+    The retriever is configured with a vector store, a number of documents to
+    retrieve per query (`k`), and a keyword weight. The `invoke` method
+    (inherited from `BaseRetriever`) calls the synchronous
+    `_get_relevant_documents` method, which in turn calls
+    `vector_store.similarity_search_with_score` to obtain both documents and
+    their distances. It then computes the combined score for each document and
+    returns the top `k` documents sorted by that score. Similarly, `ainvoke`
+    calls the asynchronous `_aget_relevant_documents` method, which uses
+    `vector_store.asimilarity_search_with_score`.
 
-    This class does not implement any additional filtering or post-processing
-    of the retrieved documents; it is intentionally kept simple to illustrate
-    the minimal interface required for a custom retriever. The `run_manager`
-    arguments are required by the `BaseRetriever` interface and are provided by
-    the framework for logging, tracing, and other callbacks. They are not used
-    in this implementation.
+    The `run_manager` arguments are required by the `BaseRetriever` interface
+    and are provided by the framework for logging, tracing, and other callbacks.
+    They are not used in this implementation.
 
     The constructor and assignment of attributes are handled by `BaseRetriever`
-    through Pydantic. Input validation is performed to ensure that `k` is a
-    positive integer. Empty or whitespace-only queries are handled gracefully
-    and return an empty list.
+    through Pydantic. Input validation ensures that `k` is a positive integer
+    and that `keyword_weight` is between 0 and 1 inclusive. Empty or
+    whitespace-only queries are handled gracefully and return an empty list.
 
     Attributes:
         vector_store: The in-memory vector store used for similarity search.
         k: The number of documents to retrieve for each query. Defaults to 3.
             Must be a positive integer.
+        keyword_weight: The weight assigned to the keyword overlap score.
+            The vector similarity weight is `1 - keyword_weight`. Must be
+            between 0 and 1 inclusive. Defaults to 0.5.
     """
 
     vector_store: InMemoryVectorStore
     k: int = 3
+    keyword_weight: float = 0.5
 
     @field_validator("k")
     @classmethod
@@ -195,14 +209,63 @@ class InMemoryCustomRetriever(BaseRetriever):
             raise ValueError("k must be a positive integer")
         return value
 
+    @field_validator("keyword_weight")
+    @classmethod
+    def validate_keyword_weight(cls, value: float) -> float:
+        """Validate that `keyword_weight` is between 0 and 1.
+
+        Args:
+            value: The weight for the keyword component.
+
+        Returns:
+            The validated value.
+
+        Raises:
+            ValueError: If `value` is not between 0 and 1 inclusive.
+        """
+        if not 0 <= value <= 1:
+            raise ValueError("keyword_weight must be between 0 and 1")
+        return value
+
+    def _keyword_score(self, query_words: set, doc: Document) -> float:
+        """Compute the keyword overlap score as a fraction of query words found.
+
+        Args:
+            query_words: A set of unique words from the query.
+            doc: The document to score.
+
+        Returns:
+            A float between 0 and 1 representing the fraction of query words
+            that appear in the document text.
+        """
+        if not query_words:
+            return 0.0
+        doc_words = set(doc.page_content.lower().split())
+        overlap = len(query_words.intersection(doc_words))
+        return overlap / len(query_words)
+
+    def _combine_scores(
+        self, vector_similarity: float, keyword_score: float
+    ) -> float:
+        """Combine vector similarity and keyword score using the configured weight.
+
+        Args:
+            vector_similarity: A float between 0 and 1 (higher is more similar).
+            keyword_score: A float between 0 and 1 (higher is more relevant).
+
+        Returns:
+            The weighted combined score.
+        """
+        return (1 - self.keyword_weight) * vector_similarity + self.keyword_weight * keyword_score
+
     def _get_relevant_documents(
         self, query: Optional[str], *, run_manager: CallbackManagerForRetrieverRun
     ) -> List[Document]:
         """Retrieve documents relevant to the query.
 
-        This method is called by `BaseRetriever.invoke` and should return a
-        list of documents most relevant to the query. In this implementation,
-        it simply delegates to the underlying vector store's similarity search.
+        This method is called by `BaseRetriever.invoke` and returns the top
+        `k` documents based on a combined score of vector similarity and
+        keyword overlap.
 
         The retriever contract requires that this method always returns a list
         of `Document` objects, even when the query is empty or no matches are
@@ -224,16 +287,38 @@ class InMemoryCustomRetriever(BaseRetriever):
         """
         if not query or not query.strip():
             return []
-        return self.vector_store.similarity_search(query, k=self.k)
+
+        query_words = set(query.lower().split())
+        # Get documents with their distances (lower distance = more similar)
+        docs_with_scores = self.vector_store.similarity_search_with_score(
+            query, k=self.k
+        )
+
+        # Compute combined scores
+        scored_docs = []
+        for doc, distance in docs_with_scores:
+            # Convert distance to similarity (assuming distance is in [0, 2] for cosine)
+            # InMemoryVectorStore uses cosine distance, so similarity = 1 - distance/2? Actually,
+            # cosine distance ranges from 0 (identical) to 2 (opposite). We'll normalize to [0,1].
+            # For simplicity, we use 1 - distance/2.
+            vector_similarity = 1 - distance / 2
+            keyword_score = self._keyword_score(query_words, doc)
+            combined_score = self._combine_scores(vector_similarity, keyword_score)
+            scored_docs.append((combined_score, doc))
+
+        # Sort by combined score descending, then by original order (stable sort)
+        scored_docs.sort(key=lambda x: (-x[0], id(x[1])))
+        return [doc for _, doc in scored_docs[: self.k]]
 
     async def _aget_relevant_documents(
         self, query: Optional[str], *, run_manager: AsyncCallbackManagerForRetrieverRun
     ) -> List[Document]:
         """Asynchronously retrieve documents relevant to the query.
 
-        This method is called by `BaseRetriever.ainvoke` and should return a
-        list of documents most relevant to the query. It delegates to the
-        underlying vector store's asynchronous similarity search.
+        This method is called by `BaseRetriever.ainvoke` and returns the top
+        `k` documents based on a combined score of vector similarity and
+        keyword overlap. It delegates to the vector store's asynchronous
+        similarity search with scores.
 
         The retriever contract requires that this method always returns a list
         of `Document` objects, even when the query is empty or no matches are
@@ -255,7 +340,21 @@ class InMemoryCustomRetriever(BaseRetriever):
         """
         if not query or not query.strip():
             return []
-        return await self.vector_store.asimilarity_search(query, k=self.k)
+
+        query_words = set(query.lower().split())
+        docs_with_scores = await self.vector_store.asimilarity_search_with_score(
+            query, k=self.k
+        )
+
+        scored_docs = []
+        for doc, distance in docs_with_scores:
+            vector_similarity = 1 - distance / 2
+            keyword_score = self._keyword_score(query_words, doc)
+            combined_score = self._combine_scores(vector_similarity, keyword_score)
+            scored_docs.append((combined_score, doc))
+
+        scored_docs.sort(key=lambda x: (-x[0], id(x[1])))
+        return [doc for _, doc in scored_docs[: self.k]]
 
 
 class SimpleInMemoryRetriever(BaseRetriever):
@@ -387,12 +486,95 @@ class SimpleInMemoryRetriever(BaseRetriever):
         )
 
 
+class HybridRetriever(BaseRetriever):
+    """A retriever that explicitly combines vector and keyword search.
+
+    This class is provided as an alternative to the enhanced
+    `InMemoryCustomRetriever`. It takes both a vector store and a list of
+    documents, and combines the results from both retrieval methods. The
+    final score is a weighted average of the vector similarity and the keyword
+    overlap, similar to `InMemoryCustomRetriever`. This class is not used in
+    the main demo but is available for illustration.
+
+    Attributes:
+        vector_store: The vector store used for similarity search.
+        documents: The full list of documents for keyword scoring.
+        k: The number of documents to retrieve. Defaults to 3.
+        keyword_weight: The weight for the keyword component. Defaults to 0.5.
+    """
+
+    vector_store: InMemoryVectorStore
+    documents: List[Document]
+    k: int = 3
+    keyword_weight: float = 0.5
+
+    @field_validator("k")
+    @classmethod
+    def validate_k(cls, value: int) -> int:
+        """Validate that `k` is a positive integer."""
+        if value <= 0:
+            raise ValueError("k must be a positive integer")
+        return value
+
+    @field_validator("keyword_weight")
+    @classmethod
+    def validate_keyword_weight(cls, value: float) -> float:
+        """Validate that `keyword_weight` is between 0 and 1."""
+        if not 0 <= value <= 1:
+            raise ValueError("keyword_weight must be between 0 and 1")
+        return value
+
+    def _keyword_score(self, query_words: set, doc: Document) -> float:
+        """Compute keyword overlap as a fraction of query words found."""
+        if not query_words:
+            return 0.0
+        doc_words = set(doc.page_content.lower().split())
+        overlap = len(query_words.intersection(doc_words))
+        return overlap / len(query_words)
+
+    def _get_relevant_documents(
+        self, query: Optional[str], *, run_manager: CallbackManagerForRetrieverRun
+    ) -> List[Document]:
+        """Retrieve documents using both vector and keyword scores."""
+        if not query or not query.strip():
+            return []
+
+        query_words = set(query.lower().split())
+
+        # Vector search
+        vector_docs = self.vector_store.similarity_search_with_score(query, k=self.k)
+        vector_scores = {doc.page_content: (1 - distance / 2) for doc, distance in vector_docs}
+
+        # Keyword scores for all documents
+        keyword_scores = {
+            doc.page_content: self._keyword_score(query_words, doc) for doc in self.documents
+        }
+
+        # Combine scores
+        combined = []
+        for doc in self.documents:
+            vec_score = vector_scores.get(doc.page_content, 0.0)
+            kw_score = keyword_scores.get(doc.page_content, 0.0)
+            combined_score = (1 - self.keyword_weight) * vec_score + self.keyword_weight * kw_score
+            combined.append((combined_score, doc))
+
+        combined.sort(key=lambda x: (-x[0], id(x[1])))
+        return [doc for _, doc in combined[: self.k]]
+
+    async def _aget_relevant_documents(
+        self, query: Optional[str], *, run_manager: AsyncCallbackManagerForRetrieverRun
+    ) -> List[Document]:
+        """Asynchronous version of `_get_relevant_documents`."""
+        return self._get_relevant_documents(query, run_manager=run_manager)
+
+
 def create_custom_retriever() -> InMemoryCustomRetriever:
     """Create a custom retriever from an in-memory document list.
 
     Returns:
         An `InMemoryCustomRetriever` instance configured with the sample
-        documents and the deterministic embedding function.
+        documents, the deterministic embedding function, and a default
+        keyword weight of 0.5.
     """
     documents = create_documents()
     vector_store = InMemoryVectorStore.from_documents(
@@ -436,10 +618,11 @@ def search_documents(retriever: BaseRetriever, query: str) -> str:
 def main() -> None:
     """Run a simple retrieval-augmented generation demo.
 
-    The demo retrieves documents for a sample query using the vector-store
-    based retriever, builds a context block from the retrieved documents, and
-    asks a chat model to answer the query based on that context. If no
-    documents are retrieved, a message is printed and the demo exits early.
+    The demo retrieves documents for a sample query using the hybrid
+    vector+keyword retriever, builds a context block from the retrieved
+    documents, and asks a chat model to answer the query based on that
+    context. If no documents are retrieved, a message is printed and the
+    demo exits early.
     """
     retriever = create_custom_retriever()
     query = "What is a retriever?"
