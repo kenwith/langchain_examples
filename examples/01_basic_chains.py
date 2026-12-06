@@ -31,19 +31,25 @@ import os
 from typing import Optional
 
 from langchain.llms import OpenAI
+from langchain.llms.base import BaseLLM
 from langchain.prompts import PromptTemplate
 from langchain.chains import LLMChain, SimpleSequentialChain, SequentialChain
 
 
-def create_llm(provider: Optional[str] = None):
+def create_llm(provider: Optional[str] = None) -> BaseLLM:
     """Create an LLM instance for the selected provider.
 
+    This function selects the appropriate LangChain LLM implementation based on
+    the provider name. The provider can be passed explicitly or read from the
+    ``LLM_PROVIDER`` environment variable. If neither is set, "openai" is used.
+
     Args:
-        provider: The name of the LLM provider. Defaults to the value of the
-            ``LLM_PROVIDER`` environment variable or "openai".
+        provider: Optional provider name. Supported values are "openai" and
+            "anthropic". Defaults to the ``LLM_PROVIDER`` environment variable
+            or "openai".
 
     Returns:
-        A LangChain LLM instance.
+        BaseLLM: A configured LangChain LLM instance.
 
     Raises:
         ValueError: If the provider is not supported.
@@ -61,22 +67,34 @@ def create_llm(provider: Optional[str] = None):
 
 
 def generate_response(prompt: str, provider: Optional[str] = None) -> str:
-    """Generate a response for the given prompt using the selected provider.
+    """Generate a response to a prompt using the selected LLM provider.
+
+    This is a convenience wrapper around :func:`create_llm` that sends a single
+    prompt to the model and returns the generated text.
 
     Args:
-        prompt: The prompt to send to the LLM.
-        provider: The LLM provider to use. Defaults to the value of the
-            ``LLM_PROVIDER`` environment variable or "openai".
+        prompt: The input prompt to send to the LLM.
+        provider: Optional provider name. See :func:`create_llm` for details.
 
     Returns:
-        The generated response text.
+        str: The generated response text.
     """
     llm = create_llm(provider)
     return llm(prompt)
 
 
 def run() -> None:
-    """Run the basic chain examples."""
+    """Run the basic chain examples.
+
+    This function demonstrates three types of LangChain chains:
+        1. LLMChain: A single prompt/LLM pair.
+        2. SimpleSequentialChain: A sequence of chains where the output of one
+           becomes the input of the next.
+        3. SequentialChain: A more flexible chain with named input/output keys.
+
+    The examples use the LLM created by :func:`create_llm` with the default
+    provider configuration.
+    """
     llm = create_llm()
 
     # Example 1: LLMChain
