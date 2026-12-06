@@ -72,48 +72,58 @@ python examples/basic/prompt_template.py
 
 ## Examples by Category
 
-The examples are grouped into five categories. Each category focuses on a specific aspect of LangChain usage.
+The examples are grouped into five categories. Each category focuses on a specific aspect of LangChain usage and includes both introductory and advanced examples.
 
 ### Basic
 
-These examples introduce core LangChain concepts, including prompt templates, output parsers, and simple chains. They are ideal for newcomers.
+These examples introduce core LangChain concepts, including prompt templates, output parsers, chains, chat models, and memory. They are ideal for newcomers and as a foundation for the advanced examples in other categories.
 
 - `prompt_template.py` — Demonstrates how to create and use a prompt template.
 - `simple_chain.py` — Shows how to build a basic LLMChain.
 - `output_parser.py` — Illustrates the use of structured output parsers.
 - `sequential_chain.py` — Combines multiple chains in sequence.
+- `chat_model.py` — Demonstrates direct use of a chat model with system and user messages.
+- `conversation_memory.py` — Adds conversational memory to a chain so it can recall prior messages.
 
 ### RAG
 
-Retrieval-Augmented Generation (RAG) examples show how to combine document retrieval with language models to answer questions based on custom data.
+Retrieval-Augmented Generation (RAG) examples show how to combine document retrieval with language models to answer questions based on custom data. The examples cover vector stores, metadata filtering, hybrid search, multi-query expansion, and self-querying retrievers.
 
 - `rag_basic.py` — Implements a simple RAG pipeline with a vector store.
 - `rag_with_metadata.py` — Demonstrates filtering by metadata during retrieval.
 - `rag_hybrid_search.py` — Combines keyword and vector search for better results.
+- `rag_multi_query.py` — Generates multiple query variations and retrieves documents for each to improve coverage.
+- `rag_self_query.py` — Uses a self-querying retriever to infer metadata filters from natural language questions.
 
 ### Agents
 
-Agent examples demonstrate how to build autonomous agents that use tools to complete tasks.
+Agent examples demonstrate how to build autonomous agents that use tools to complete tasks. They cover ReAct reasoning, tool use, conversational memory, OpenAI tool calling, and structured output.
 
 - `agent_with_tools.py` — Creates an agent that uses a search tool and a calculator.
 - `agent_with_memory.py` — Adds conversational memory to an agent.
 - `agent_react.py` — Implements the ReAct pattern for reasoning and acting.
+- `agent_openai_tools.py` — Builds an agent that uses OpenAI tool calling to select and invoke tools.
+- `agent_structured_output.py` — Shows how to produce structured, schema-validated output from an agent.
 
 ### LangGraph
 
-LangGraph examples explore graph-based workflows for building stateful, multi-step applications.
+LangGraph examples explore graph-based workflows for building stateful, multi-step applications. They cover state graphs, conditional transitions, agent loops, tool nodes, and persistent memory.
 
 - `graph_basic.py` — Builds a simple state graph with two nodes.
 - `graph_with_conditional_edges.py` — Uses conditional transitions based on state.
 - `graph_agent.py` — Combines LangGraph with an agent loop.
+- `graph_with_tools.py` — Adds a tool-calling node to a graph workflow.
+- `graph_with_memory.py` — Persists graph state across executions using memory.
 
 ### Ollama
 
-These examples focus on using local models via Ollama, enabling offline or privacy‑sensitive applications.
+These examples focus on using local models via Ollama, enabling offline or privacy-sensitive applications. They cover chat completions, embeddings, RAG, tool calling, and structured output.
 
 - `ollama_chat.py` — Uses a local model for chat completions.
 - `ollama_embeddings.py` — Generates embeddings with a local model.
 - `ollama_rag.py` — Combines Ollama with a vector store for RAG.
+- `ollama_tools.py` — Uses a local Ollama model with tool calling.
+- `ollama_structured_output.py` — Generates structured output with a local model.
 
 ## Running Examples
 
