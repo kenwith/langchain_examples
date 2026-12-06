@@ -75,6 +75,8 @@ async def run_batch(
         print(f"Warning: batch_size ({batch_size}) exceeds total prompts ({total}); using {total} instead.")
         effective_batch_size = total
 
+    print(f"Processing {total} prompts with batch size {effective_batch_size}.")
+
     # Create a semaphore to limit overall concurrency
     if max_concurrency is not None and max_concurrency > 0:
         semaphore = asyncio.Semaphore(max_concurrency)
@@ -103,6 +105,7 @@ async def run_batch(
         results.extend(batch_results)
         progress_callback(len(results), total)
 
+    print(f"Completed {total} prompts.")
     return results
 
 
@@ -214,7 +217,8 @@ def show_progress(completed: int, total: int) -> None:
         completed: The number of prompts completed so far.
         total: The total number of prompts to process.
     """
-    print(f"Progress: {completed}/{total}")
+    percentage = (completed / total) * 100 if total > 0 else 0
+    print(f"Progress: {completed}/{total} ({percentage:.0f}%)")
 
 
 async def main() -> None:
