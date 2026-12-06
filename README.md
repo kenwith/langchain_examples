@@ -23,9 +23,9 @@ This repository contains a set of focused examples that demonstrate how to use L
 
 ## Repository Layout
 
-The repository is organized into two main directories:
+The repository contains two primary directories:
 
-- `examples/` — Contains the standalone Python scripts that demonstrate LangChain concepts. Each script is self-contained and focuses on a single concept, such as building a prompt template, creating a chain, or implementing a custom tool. The scripts read configuration and credentials from environment variables at runtime. Within `examples/`, scripts are further grouped by category (e.g., `basic/`, `rag/`, `agents/`, `langgraph/`, `ollama/`) to reflect the classification used in this README.
+- `examples/` — Contains the standalone Python scripts that demonstrate LangChain concepts. Each script is self-contained and focuses on a single concept, such as building a prompt template, creating a chain, or implementing a custom tool. The scripts read configuration and credentials from environment variables at runtime. The scripts are stored directly in `examples/` as a flat directory; the category groupings in this README are used to organize the examples by topic.
 
 - `tests/` — Contains the automated test suite for the examples. The tests validate prompt construction, chain execution, output parsing, and other core behaviors. Tests are designed to run without live API calls, using mock-based fixtures to simulate model responses and external services. This keeps the test suite fast, deterministic, and suitable for continuous integration.
 
@@ -53,21 +53,21 @@ The examples use `os.getenv(...)` to read these values at runtime.
 
 ### Local Models with Ollama
 
-For local model usage, the examples can be run with Ollama. Ollama provides a simple way to run open-source models locally. To use Ollama, set the `OLLAMA_HOST` environment variable if needed, and use the `ChatOllama` or `Ollama` integration from LangChain. See the [Ollama examples](#ollama) for more details.
+For local model usage, the examples can be run with Ollama. Ollama provides a simple way to run open-source models locally. The `OLLAMA_HOST` environment variable can be set if needed, and the `ChatOllama` or `Ollama` integration from LangChain is used in the relevant examples. See the [Ollama examples](#ollama) for more details.
 
 ## Quick Start
 
-To run any example:
+Any example can be run with the following steps:
 
 1. Clone the repository.
 2. Install the required dependencies (see `requirements.txt`).
 3. Set the appropriate provider environment variables as described above.
-4. Navigate to the `examples/` directory and run the script with Python.
+4. Run the script with Python from the repository root.
 
 For example:
 
 ```bash
-python examples/basic/prompt_template.py
+python examples/prompt_template.py
 ```
 
 ## Examples by Category
@@ -76,7 +76,7 @@ The examples are grouped into five categories. Each category focuses on a specif
 
 ### Basic
 
-These examples introduce core LangChain concepts, including prompt templates, output parsers, chains, chat models, and memory. They are ideal for newcomers and as a foundation for the advanced examples in other categories.
+These examples introduce core LangChain concepts, including prompt templates, output parsers, chains, chat models, memory, and asynchronous batch processing. They are ideal for newcomers and as a foundation for the advanced examples in other categories.
 
 - `prompt_template.py` — Demonstrates how to create and use a prompt template.
 - `simple_chain.py` — Shows how to build a basic LLMChain.
@@ -84,6 +84,7 @@ These examples introduce core LangChain concepts, including prompt templates, ou
 - `sequential_chain.py` — Combines multiple chains in sequence.
 - `chat_model.py` — Demonstrates direct use of a chat model with system and user messages.
 - `conversation_memory.py` — Adds conversational memory to a chain so it can recall prior messages.
+- `async_batch.py` — Demonstrates asynchronous batch processing of multiple prompts or model calls.
 
 ### RAG
 
@@ -117,24 +118,25 @@ LangGraph examples explore graph-based workflows for building stateful, multi-st
 
 ### Ollama
 
-These examples focus on using local models via Ollama, enabling offline or privacy-sensitive applications. They cover chat completions, embeddings, RAG, tool calling, and structured output.
+These examples focus on using local models via Ollama, enabling offline or privacy-sensitive applications. They cover chat completions, embeddings, RAG, tool calling, structured output, and asynchronous embeddings.
 
 - `ollama_chat.py` — Uses a local model for chat completions.
 - `ollama_embeddings.py` — Generates embeddings with a local model.
 - `ollama_rag.py` — Combines Ollama with a vector store for RAG.
 - `ollama_tools.py` — Uses a local Ollama model with tool calling.
 - `ollama_structured_output.py` — Generates structured output with a local model.
+- `async_ollama_embeddings.py` — Generates embeddings asynchronously with a local Ollama model.
 
 ## Running Examples
 
-Each example is a standalone script. To run an example, execute it with Python from the `examples/` directory. Ensure that all required environment variables are set before execution. For examples that use local models via Ollama, make sure Ollama is installed and running.
+Each example is a standalone script. An example can be run by executing it with Python from the repository root. All required environment variables must be set before execution. For examples that use local models via Ollama, Ollama must be installed and running.
 
 ## Testing
 
-The `tests/` directory contains automated tests for the examples. The tests use mock-based fixtures to avoid live API calls, making them fast and deterministic. To run the test suite:
+The `tests/` directory contains automated tests for the examples. The tests use mock-based fixtures to avoid live API calls, making them fast and deterministic. The test suite can be run with:
 
 ```bash
 pytest
 ```
 
-Tests are organized to mirror the example structure and can be run individually or as a whole.
+Tests are organized to mirror the examples and can be run individually or as a whole.
