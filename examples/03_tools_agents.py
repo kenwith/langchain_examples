@@ -65,30 +65,38 @@ class WeatherTool(BaseTool):
         """Run the tool with the provided city."""
         try:
             normalized_city = validate_city(city)
-        except ToolException as e:
-            # Clear error message for the agent
-            raise ToolException(str(e))
 
-        # Mock weather data
-        weather_data = {
-            "san francisco": {"temp": 15, "condition": "foggy"},
-            "new york": {"temp": 22, "condition": "sunny"},
-            "london": {"temp": 12, "condition": "rainy"},
-            "tokyo": {"temp": 18, "condition": "cloudy"},
-            "paris": {"temp": 20, "condition": "clear"},
-        }
-        data = weather_data[normalized_city]
-        return json.dumps(
-            {
-                "city": normalized_city.title(),
-                "temperature_celsius": data["temp"],
-                "condition": data["condition"],
+            # Mock weather data
+            weather_data = {
+                "san francisco": {"temp": 15, "condition": "foggy"},
+                "new york": {"temp": 22, "condition": "sunny"},
+                "london": {"temp": 12, "condition": "rainy"},
+                "tokyo": {"temp": 18, "condition": "cloudy"},
+                "paris": {"temp": 20, "condition": "clear"},
             }
-        )
+            data = weather_data[normalized_city]
+            return json.dumps(
+                {
+                    "city": normalized_city.title(),
+                    "temperature_celsius": data["temp"],
+                    "condition": data["condition"],
+                }
+            )
+        except ToolException:
+            # Already a clear tool error, let it propagate to the agent
+            raise
+        except Exception as e:
+            # Unexpected failure, provide a clear, actionable message
+            raise ToolException(
+                f"Unexpected error while fetching weather for '{city}': {e}"
+            )
 
     async def _arun(self, city: str) -> str:
         """Async version of _run."""
-        raise NotImplementedError("Async not implemented.")
+        try:
+            raise NotImplementedError("Async execution is not supported for this tool.")
+        except Exception as e:
+            raise ToolException(f"Async execution error: {e}")
 
 
 # ---------------------------------------------------------------------
