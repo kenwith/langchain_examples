@@ -26,7 +26,16 @@ def create_llm():
 
 
 async def grade_document_relevance(question: str, document: str, llm) -> bool:
-    """Grade whether a document is relevant to a question."""
+    """Grade whether a single document is relevant to a question.
+
+    Args:
+        question: The question to assess relevance against.
+        document: The document content to grade.
+        llm: The chat model used for grading.
+
+    Returns:
+        True if the document is relevant, False otherwise.
+    """
     prompt = ChatPromptTemplate.from_messages(
         [
             (
@@ -45,12 +54,34 @@ async def grade_document_relevance(question: str, document: str, llm) -> bool:
     return response.strip().lower() == "yes"
 
 
+async def grade_documents(question: str, documents: list[str], llm) -> list[bool]:
+    """Grade multiple documents for relevance to a question asynchronously.
+
+    Args:
+        question: The question to assess relevance against.
+        documents: A list of document contents to grade.
+        llm: The chat model used for grading.
+
+    Returns:
+        A list of booleans indicating relevance for each document in order.
+    """
+    results = await asyncio.gather(
+        *(grade_document_relevance(question, doc, llm) for doc in documents)
+    )
+    return list(results)
+
+
 if __name__ == "__main__":
     async def main():
+        """Run the async retrieval grader example."""
         llm = create_llm()
         question = "What is LangChain?"
-        document = "LangChain is a framework for developing applications powered by language models."
-        relevant = await grade_document_relevance(question, document, llm)
-        print(f"Relevant: {relevant}")
+        documents = [
+            "LangChain is a framework for developing applications powered by language models.",
+            "The weather today is sunny with a chance of rain.",
+        ]
+        relevant_flags = await grade_documents(question, documents, llm)
+        for doc, relevant in zip(documents, relevant_flags):
+            print(f"Document: {doc[:30]}... Relevant: {relevant}")
 
     asyncio.run(main())
