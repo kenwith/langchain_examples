@@ -8,7 +8,8 @@ observation to the model.
 """
 
 import json
-from typing import Optional, Type
+import re
+from typing import List, Optional, Type
 
 from langchain.agents import AgentExecutor, create_react_agent
 from langchain.agents.output_parsers import ReActSingleInputOutputParser
@@ -100,8 +101,74 @@ class WeatherTool(BaseTool):
 
 
 # ---------------------------------------------------------------------
+# Calculator Tool with validation
+# ---------------------------------------------------------------------
+
+
+def validate_expression(expression: str) -> str:
+    """Validate a calculator expression.
+
+    Args:
+        expression: The expression to validate.
+
+    Returns:
+        The stripped expression if valid.
+
+    Raises:
+        ToolException: If the expression contains invalid characters or syntax.
+    """
+    stripped = expression.strip()
+    if not stripped:
+        raise ToolException("Expression cannot be empty.")
+    if not re.fullmatch(r"[\d+\-*/().\s]+", stripped):
+        raise ToolException(
+            "Expression contains invalid characters. "
+            "Only digits, +, -, *, /, parentheses, and spaces are allowed."
+        )
+    return stripped
+
+
+class CalculatorInput(BaseModel):
+    expression: str = Field(
+        description="A basic arithmetic expression, e.g., '2 + 3 * 4'."
+    )
+
+
+class CalculatorTool(BaseTool):
+    """Tool that evaluates a basic arithmetic expression."""
+
+    name: str = "calculator"
+    description: str = (
+        "Evaluate a basic arithmetic expression. "
+        "Supports +, -, *, /, parentheses, and decimal numbers."
+    )
+    args_schema: Type[BaseModel] = CalculatorInput
+
+    def _run(self, expression: str) -> str:
+        """Run the tool with the provided expression."""
+        try:
+            validated = validate_expression(expression)
+            result = eval(validated, {"__builtins__": {}}, {})
+            return json.dumps({"expression": validated, "result": result})
+        except ToolException:
+            raise
+        except ZeroDivisionError:
+            raise ToolException("Division by zero is not allowed.")
+        except Exception as e:
+            raise ToolException(f"Failed to evaluate expression '{expression}': {e}")
+
+    async def _arun(self, expression: str) -> str:
+        """Async version of _run."""
+        try:
+            raise NotImplementedError("Async execution is not supported for this tool.")
+        except Exception as e:
+            raise ToolException(f"Async execution error: {e}")
+
+
+# ---------------------------------------------------------------------
 # Agent setup
 # ---------------------------------------------------------------------
+
 
 def create_agent(llm, tools):
     """Create a ReAct agent with the given LLM and tools."""
@@ -136,13 +203,26 @@ def create_agent(llm, tools):
     )
 
 
-def build_agent() -> AgentExecutor:
-    """Build an AgentExecutor with a ReAct agent and the weather tool."""
-    from langchain_openai import ChatOpenAI
+def build_agent(
+    llm: Optional[object] = None,
+    tools: Optional[List[BaseTool]] = None,
+) -> AgentExecutor:
+    """Build an AgentExecutor with a ReAct agent and the given tools.
 
-    llm = ChatOpenAI(model="gpt-4", temperature=0)
+    Args:
+        llm: The language model to use. Defaults to ChatOpenAI(model="gpt-4", temperature=0).
+        tools: A list of tools for the agent. Defaults to [WeatherTool(), CalculatorTool()].
 
-    tools = [WeatherTool()]
+    Returns:
+        An AgentExecutor configured with the agent and tools.
+    """
+    if llm is None:
+        from langchain_openai import ChatOpenAI
+
+        llm = ChatOpenAI(model="gpt-4", temperature=0)
+
+    if tools is None:
+        tools = [WeatherTool(), CalculatorTool()]
 
     agent = create_agent(llm, tools)
 
@@ -159,5 +239,10 @@ if __name__ == "__main__":
     agent_executor = build_agent()
     result = agent_executor.invoke(
         {"input": "What's the weather in San Francisco?"}
+    )
+    print(result["output"])
+
+    result = agent_executor.invoke(
+        {"input": "What is 2 + 3 * 4?"}
     )
     print(result["output"])
