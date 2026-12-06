@@ -7,11 +7,46 @@ To run this example:
 3. Run this script.
 
 The script uses LangChain's `init_chat_model` function with the Ollama provider
-to create a chat model and send a prompt.
+to create a chat model and send a prompt. It optionally accepts a system prompt
+via the command-line argument `--system-prompt`. When provided, the system prompt
+is included as a system message before the user's message. This is useful for
+setting context or instructions for the model.
+
+Example usage with a system prompt:
+    python 40_ollama_chat.py --system-prompt "You are a helpful assistant."
+
+If no system prompt is given, the model is invoked with only the user message.
 """
 
-from langchain.chat_models import init_chat_model
+import argparse
 
-llm = init_chat_model("llama3.1", model_provider="ollama")
-response = llm.invoke("Hello, how are you?")
-print(response.content)
+from langchain.chat_models import init_chat_model
+from langchain_core.messages import HumanMessage, SystemMessage
+
+
+def main(system_prompt: str | None) -> None:
+    """Run the chat example with an optional system prompt."""
+    llm = init_chat_model("llama3.1", model_provider="ollama")
+
+    if system_prompt:
+        messages = [
+            SystemMessage(content=system_prompt),
+            HumanMessage(content="Hello, how are you?"),
+        ]
+        response = llm.invoke(messages)
+    else:
+        response = llm.invoke("Hello, how are you?")
+
+    print(response.content)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Ollama chat example")
+    parser.add_argument(
+        "--system-prompt",
+        type=str,
+        default=None,
+        help="Optional system prompt to set context for the model.",
+    )
+    args = parser.parse_args()
+    main(system_prompt=args.system_prompt)
