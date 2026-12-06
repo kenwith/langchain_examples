@@ -21,6 +21,7 @@ Setup:
 
 The script includes several reusable helpers:
 - `load_documents` loads documents from a directory or returns built-in sample texts.
+- `build_vectorstore` loads documents and creates a vector store, raising an error if no documents are available.
 - `format_docs` joins the page content of retrieved documents into a single string,
   which is used in the RAG chain to provide context for the chat model.
 - `format_sources` formats retrieved documents with their metadata for display,
@@ -112,14 +113,20 @@ def load_documents(directory_path: str | None) -> list[Document]:
 
     Returns:
         A list of Document objects loaded from the directory or the built-in samples.
+
+    Raises:
+        ValueError: If the directory exists but contains no matching text files.
     """
     if directory_path:
-        return load_documents_from_directory(
+        documents = load_documents_from_directory(
             directory_path,
             glob_pattern="**/*.txt",
             loader_cls=TextLoader,
             loader_kwargs={"encoding": "utf-8"},
         )
+        if not documents:
+            raise ValueError(f"No documents found in directory: {directory_path}")
+        return documents
     return _sample_documents()
 
 
@@ -152,7 +159,12 @@ def create_vector_store(
 
     Returns:
         A Chroma vector store containing the embedded documents.
+
+    Raises:
+        ValueError: If the documents list is empty.
     """
+    if not documents:
+        raise ValueError("Cannot create a vector store with no documents.")
     embeddings = _get_embeddings(embedding)
     vectorstore = Chroma.from_documents(
         documents=documents,
@@ -160,6 +172,35 @@ def create_vector_store(
         persist_directory=persist_directory,
     )
     return vectorstore
+
+
+def build_vectorstore(
+    directory_path: str | None,
+    persist_directory: str | None = PERSIST_DIRECTORY,
+    embedding: Embeddings | None = None,
+) -> Chroma:
+    """Load documents and create a vector store, raising an error if no documents are available.
+
+    Args:
+        directory_path: Optional path to a directory containing text files.
+            If None, built-in sample texts are used.
+        persist_directory: Directory where the Chroma vector store is persisted.
+            If None, the vector store is created in memory.
+        embedding: An optional embedding model instance. If None, an
+            OpenAIEmbeddings instance is used.
+
+    Returns:
+        A Chroma vector store containing the embedded documents.
+
+    Raises:
+        ValueError: If no documents are found in the directory or sample texts are unavailable.
+    """
+    documents = load_documents(directory_path)
+    return create_vector_store(
+        documents,
+        persist_directory=persist_directory,
+        embedding=embedding,
+    )
 
 
 def load_vector_store(
