@@ -100,42 +100,11 @@ def load_documents_from_directory(
     return loader.load()
 
 
-def load_text_documents_from_directory(
-    directory_path: str,
-    glob_pattern: str = "**/*.txt",
-    encoding: str = "utf-8",
-) -> list[Document]:
-    """Load text documents from a directory with sensible defaults.
-
-    This is a convenience wrapper around `load_documents_from_directory` that
-    uses TextLoader and a typical glob pattern. It is intended to be reusable
-    across different RAG projects.
-
-    Args:
-        directory_path: Path to a directory containing text files.
-        glob_pattern: Glob pattern to match files within the directory.
-            Defaults to "**/*.txt" to load all text files recursively.
-        encoding: Encoding used when reading text files. Defaults to "utf-8".
-
-    Returns:
-        A list of Document objects loaded from the matching files.
-
-    Raises:
-        FileNotFoundError: If the specified directory does not exist.
-
-    Example:
-        docs = load_text_documents_from_directory("./data")
-    """
-    return load_documents_from_directory(
-        directory_path,
-        glob_pattern=glob_pattern,
-        loader_cls=TextLoader,
-        loader_kwargs={"encoding": encoding},
-    )
-
-
 def load_documents(directory_path: str | None) -> list[Document]:
     """Load documents from a directory or return built-in sample texts.
+
+    When a directory is provided, this function uses the default TextLoader with
+    UTF-8 encoding and a glob pattern of "**/*.txt" to load all text files recursively.
 
     Args:
         directory_path: Optional path to a directory containing text files.
@@ -145,7 +114,12 @@ def load_documents(directory_path: str | None) -> list[Document]:
         A list of Document objects loaded from the directory or the built-in samples.
     """
     if directory_path:
-        return load_text_documents_from_directory(directory_path)
+        return load_documents_from_directory(
+            directory_path,
+            glob_pattern="**/*.txt",
+            loader_cls=TextLoader,
+            loader_kwargs={"encoding": "utf-8"},
+        )
     return _sample_documents()
 
 
