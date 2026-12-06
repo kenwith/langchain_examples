@@ -1,12 +1,19 @@
-"""Example of structured output with a Pydantic model."""
-from typing import Literal
+"""Example of structured output with a TypedDict response schema and validation."""
+from typing import Annotated, Literal, TypedDict
 from pydantic import BaseModel, Field, ValidationError, field_validator, ConfigDict
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 
 
-class Joke(BaseModel):
+class Joke(TypedDict):
     """Joke structure with field descriptions and examples."""
+    setup: Annotated[str, Field(description="The setup of the joke", examples=["Why do programmers prefer dark mode?"])]
+    punchline: Annotated[str, Field(description="The punchline of the joke", examples=["Because light attracts bugs."])]
+    rating: Annotated[Literal["funny", "not funny"], Field(description="How funny the joke is", examples=["funny"])]
+
+
+class JokeValidator(BaseModel):
+    """Pydantic model used to validate and clean a Joke response."""
     model_config = ConfigDict(
         json_schema_extra={
             "examples": [
@@ -57,9 +64,10 @@ class Joke(BaseModel):
         return v
 
 
-def parse_joke_output(joke: Joke) -> dict:
-    """Convert a Joke instance into a dictionary."""
-    return joke.model_dump()
+def parse_response(response: dict) -> dict:
+    """Validate the model output and return a cleaned dictionary."""
+    validated = JokeValidator.model_validate(response)
+    return validated.model_dump()
 
 
 def main() -> None:
@@ -70,11 +78,12 @@ def main() -> None:
             ("human", "Tell me a joke about {topic}"),
         ]
     )
-    # The Pydantic model defines the JSON schema and validates the LLM response.
+    # The TypedDict defines the JSON schema for the LLM response.
+    # The parse_response helper validates the returned dictionary.
     chain = prompt | llm.with_structured_output(Joke)
     try:
         result = chain.invoke({"topic": "programmers"})
-        parsed_result = parse_joke_output(result)
+        parsed_result = parse_response(result)
         print(parsed_result)
     except ValidationError as e:
         print("Validation error:", e)
