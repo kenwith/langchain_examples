@@ -2,14 +2,20 @@
 
 This module demonstrates how to build and run basic language model chains
 while keeping prompt construction separate from model invocation.
+
+The model initialization is provider-agnostic. The chain helpers accept any
+LangChain chat model that implements the chat model interface. The
+``create_model`` function in this example returns a ``ChatOpenAI`` instance,
+but it can be replaced with a model from another provider, such as Anthropic,
+Google, or a local model, without changing the chain construction logic.
 """
 
 from __future__ import annotations
 
-from typing import Any
-
+from langchain_core.language_models import BaseChatModel
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import Runnable
 from langchain_openai import ChatOpenAI
 
 
@@ -31,13 +37,32 @@ def create_prompt() -> ChatPromptTemplate:
 def create_model() -> ChatOpenAI:
     """Create the language model used by the chain.
 
+    This example uses OpenAI, but the chain helpers are provider-agnostic.
+    Replacing this function with a different model provider is sufficient
+    to change the model used by the chain.
+
     Returns:
         ChatOpenAI: A configured ChatOpenAI instance.
     """
     return ChatOpenAI(model="gpt-4o-mini", temperature=0)
 
 
-def run_chain(question: str, prompt: ChatPromptTemplate, model: ChatOpenAI) -> str:
+def build_chain(prompt: ChatPromptTemplate, model: BaseChatModel) -> Runnable:
+    """Build a runnable chain from a prompt and a model.
+
+    The chain is provider-agnostic and works with any LangChain chat model.
+
+    Args:
+        prompt: The prompt template to use.
+        model: The language model to invoke.
+
+    Returns:
+        Runnable: A chain that maps a question to a text response.
+    """
+    return prompt | model | StrOutputParser()
+
+
+def run_chain(question: str, prompt: ChatPromptTemplate, model: BaseChatModel) -> str:
     """Run a question through the prompt and model.
 
     This helper keeps prompt construction and model invocation separate
@@ -52,7 +77,7 @@ def run_chain(question: str, prompt: ChatPromptTemplate, model: ChatOpenAI) -> s
     Returns:
         str: The text response from the model.
     """
-    chain = prompt | model | StrOutputParser()
+    chain = build_chain(prompt, model)
     return chain.invoke({"question": question})
 
 
