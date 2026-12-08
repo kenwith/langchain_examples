@@ -1,10 +1,16 @@
 """Example of using tools and agents with LangChain.
 
-Tools are bound to the model by passing them to create_react_agent along
-with the prompt. The prompt includes the tool names, descriptions, and
-argument schemas, which the model uses to decide when and how to call a
-tool. The AgentExecutor then executes the selected tool and returns the
-observation to the model.
+Tools are registered with the agent by passing them to create_react_agent
+along with the prompt. The prompt includes the tool names, descriptions, and
+argument schemas, which the model uses to decide when and how to call a tool.
+The AgentExecutor then executes the selected tool and returns the observation
+to the model.
+
+The create_agent helper builds a ReAct agent from a language model and a list
+of tools. Each tool's name, description, and args_schema are used to generate
+the tool descriptions and input schemas shown to the model. The tools list
+passed to create_react_agent is the registration mechanism; the same list is
+later used by the AgentExecutor to actually run the selected tools.
 """
 
 import json
@@ -171,7 +177,22 @@ class CalculatorTool(BaseTool):
 
 
 def create_agent(llm, tools):
-    """Create a ReAct agent with the given LLM and tools."""
+    """Create a ReAct agent with the given LLM and tools.
+
+    The tools list registers each tool with the agent. For every tool,
+    LangChain uses its `name`, `description`, and `args_schema` to build
+    the tool descriptions and input schemas that are inserted into the
+    prompt. The prompt template below contains `{tools}` and `{tool_names}`
+    placeholders, which are automatically populated by `create_react_agent`
+    from the registered tools.
+
+    Args:
+        llm: The language model to bind the tools to.
+        tools: A list of tool instances to register with the agent.
+
+    Returns:
+        A ReAct agent ready to be wrapped in an AgentExecutor.
+    """
     prompt = PromptTemplate.from_template(
         """You are a helpful assistant. Use the tools to answer questions.
 
