@@ -22,6 +22,18 @@ def stream_tokens(model, messages: List[BaseMessage]) -> Iterator[str]:
             yield token
 
 
+def stream_response(model, messages: List[BaseMessage]) -> str:
+    """Print tokens as they stream and return the full response."""
+    full_response = ""
+    for chunk in model.stream(messages):
+        token = chunk.content
+        if isinstance(token, str) and token:
+            print(token, end="", flush=True)
+            full_response += token
+    print()  # newline after streaming
+    return full_response
+
+
 def main() -> None:
     messages = [
         SystemMessage(content="You are a helpful assistant."),
@@ -29,9 +41,8 @@ def main() -> None:
     ]
 
     print("Streaming response:\n")
-    for token in stream_tokens(model, messages):
-        print(token, end="", flush=True)
-    print()
+    full_response = stream_response(model, messages)
+    print(f"\nFull response: {full_response}")
 
 
 if __name__ == "__main__":
