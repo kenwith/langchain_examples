@@ -9,17 +9,20 @@ It also includes standalone helper functions:
 
 - ``compute_accuracy``: Computes accuracy from a list of predictions and
   ground truth labels.
+- ``run_evaluation``: Runs the evaluation using the configured evaluator.
 - ``print_evaluation_summary``: Formats and prints a summary of the scorer
   results returned by the evaluation run.
 - ``format_results``: Prints detailed evaluation results, including each
   evaluator's description, score, and any comments, and then calls
   ``print_evaluation_summary`` to display a final summary.
 
-The evaluation run uses the following evaluator:
+Metrics
+-------
+The evaluation run uses the following metric:
 
-- ``AccuracyEvaluator``: A custom evaluator that returns a score of 1.0 if
-  the prediction exactly matches the reference answer (ignoring case and
-  surrounding whitespace) and 0.0 otherwise.
+- **Accuracy**: Computed by ``AccuracyEvaluator``. The score is 1.0 if the
+  prediction matches the reference answer exactly after stripping surrounding
+  whitespace and converting to lowercase, and 0.0 otherwise.
 """
 
 from __future__ import annotations
@@ -28,7 +31,6 @@ from typing import Optional, Sequence
 
 from langchain.evaluation.schema import StringEvaluator
 from langchain.smith import RunEvalConfig
-from langsmith import Client
 from langsmith.evaluation import evaluate
 
 
@@ -122,14 +124,24 @@ def build_evaluator() -> RunEvalConfig:
     return RunEvalConfig(evaluators=[AccuracyEvaluator()])
 
 
-def run_evaluation() -> "EvaluationResults":
-    """Run the evaluation and return the results."""
+def run_evaluation(dataset_name: str = "my_dataset") -> "EvaluationResults":
+    """Run the evaluation using the configured evaluator.
+
+    The evaluation uses the ``AccuracyEvaluator`` defined in this module to
+    score model outputs against reference answers from the dataset. The
+    results are returned as an ``EvaluationResults`` object.
+
+    Args:
+        dataset_name: The name of the dataset to evaluate. Defaults to
+            ``"my_dataset"``.
+
+    Returns:
+        The evaluation results object containing per-example scores.
+    """
     eval_config = build_evaluator()
 
-    client = Client()
     results = evaluate(
-        "my_dataset",
-        data=client.list_dataset_runs("my_dataset"),
+        dataset_name,
         evaluators=eval_config,
     )
     return results
