@@ -26,6 +26,12 @@ The script includes several reusable helpers:
   which is used in the RAG chain to provide context for the chat model.
 - `format_sources` formats retrieved documents with their metadata for display,
   used to show the sources alongside the answer.
+
+Retrieval chain setup:
+In query mode, the script builds a chain that retrieves relevant documents from the vector store,
+formats them into a single context string with `format_docs`, passes the user's question through
+unchanged with `RunnablePassthrough`, and then sends both the context and question to a chat model
+via a prompt template. The model's output is parsed with `StrOutputParser` to produce the final answer.
 """
 import argparse
 import os
