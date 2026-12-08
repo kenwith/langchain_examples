@@ -14,6 +14,7 @@ A collection of practical, runnable examples for building applications with Lang
   - [Agents](#agents)
   - [LangGraph](#langgraph)
   - [Ollama](#ollama)
+- [Example Index](#example-index)
 - [Running Examples](#running-examples)
 - [Testing](#testing)
 
@@ -126,6 +127,41 @@ These examples focus on using local models via Ollama, enabling offline or priva
 - `ollama_tools.py` — Uses a local Ollama model with tool calling.
 - `ollama_structured_output.py` — Generates structured output with a local model.
 - `async_ollama_embeddings.py` — Generates embeddings asynchronously with a local Ollama model.
+
+## Example Index
+
+The following table lists every script in `examples/` with a short description. The category column refers to the groupings in the previous section.
+
+| Script | Category | Description |
+| --- | --- | --- |
+| `prompt_template.py` | Basic | Demonstrates how to create and use a prompt template. |
+| `simple_chain.py` | Basic | Shows how to build a basic LLMChain. |
+| `output_parser.py` | Basic | Illustrates the use of structured output parsers. |
+| `sequential_chain.py` | Basic | Combines multiple chains in sequence. |
+| `chat_model.py` | Basic | Demonstrates direct use of a chat model with system and user messages. |
+| `conversation_memory.py` | Basic | Adds conversational memory to a chain so it can recall prior messages. |
+| `async_batch.py` | Basic | Demonstrates asynchronous batch processing of multiple prompts or model calls. |
+| `rag_basic.py` | RAG | Implements a simple RAG pipeline with a vector store. |
+| `rag_with_metadata.py` | RAG | Demonstrates filtering by metadata during retrieval. |
+| `rag_hybrid_search.py` | RAG | Combines keyword and vector search for better results. |
+| `rag_multi_query.py` | RAG | Generates multiple query variations and retrieves documents for each to improve coverage. |
+| `rag_self_query.py` | RAG | Uses a self-querying retriever to infer metadata filters from natural language questions. |
+| `agent_with_tools.py` | Agents | Creates an agent that uses a search tool and a calculator. |
+| `agent_with_memory.py` | Agents | Adds conversational memory to an agent. |
+| `agent_react.py` | Agents | Implements the ReAct pattern for reasoning and acting. |
+| `agent_openai_tools.py` | Agents | Builds an agent that uses OpenAI tool calling to select and invoke tools. |
+| `agent_structured_output.py` | Agents | Shows how to produce structured, schema-validated output from an agent. |
+| `graph_basic.py` | LangGraph | Builds a simple state graph with two nodes. |
+| `graph_with_conditional_edges.py` | LangGraph | Uses conditional transitions based on state. |
+| `graph_agent.py` | LangGraph | Combines LangGraph with an agent loop. |
+| `graph_with_tools.py` | LangGraph | Adds a tool-calling node to a graph workflow. |
+| `graph_with_memory.py` | LangGraph | Persists graph state across executions using memory. |
+| `ollama_chat.py` | Ollama | Uses a local model for chat completions. |
+| `ollama_embeddings.py` | Ollama | Generates embeddings with a local model. |
+| `ollama_rag.py` | Ollama | Combines Ollama with a vector store for RAG. |
+| `ollama_tools.py` | Ollama | Uses a local Ollama model with tool calling. |
+| `ollama_structured_output.py` | Ollama | Generates structured output with a local model. |
+| `async_ollama_embeddings.py` | Ollama | Generates embeddings asynchronously with a local Ollama model. |
 
 ## Running Examples
 
