@@ -4,7 +4,9 @@ This module shows how to run batch inference with LangChain in a
 provider-agnostic way. The core function, `run_batch`, relies only on the
 asynchronous interface of `LLMChain`, so the same batch logic can be used
 with any LangChain-compatible LLM, whether from OpenAI, Anthropic, Hugging
-Face, or another provider.
+Face, or another provider. This includes chat models created via
+`init_chat_model` from `langchain.chat_models`, as long as the resulting
+model is wrapped in an `LLMChain` that supports async `arun`.
 
 A convenience wrapper, `batch_generate`, provides a simpler interface that
 returns a flat list of generated responses.
@@ -33,6 +35,11 @@ async def run_batch(
     progress_callback: Optional[Callable[[int, int], None]] = None,
 ) -> List[BatchResult]:
     """Process multiple inputs in batches using asyncio.
+
+    This function is model-agnostic and works with any `LLMChain` that
+    supports async `arun`, including chains built from chat models created
+    with `init_chat_model` from `langchain.chat_models`. The batch logic
+    remains identical regardless of the underlying model provider.
 
     Args:
         prompts: A list of prompt strings to process.
