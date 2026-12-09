@@ -1,10 +1,10 @@
 """Tests for the basic_chains module."""
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from langchain_core.messages import AIMessage
 
-from basic_chains import build_chain, build_prompt
+from basic_chains import build_chain, build_prompt, run_example
 
 
 class FakeChatModel:
@@ -49,3 +49,25 @@ def test_build_prompt_formats_topic():
     prompt = build_prompt("unit testing")
     assert isinstance(prompt, str)
     assert "unit testing" in prompt
+
+
+def test_run_example_uses_mocked_model():
+    """Test that run_example builds the chain and invokes it with the mocked model."""
+    with patch("basic_chains.ChatOpenAI", FakeChatModel):
+        result = run_example()
+        assert "Hello from the fake model!" in str(result)
+
+
+def test_run_example_invokes_chain_with_topic():
+    """Test that run_example constructs the chain and invokes it with a topic."""
+    mock_chain = Mock()
+    mock_chain.invoke.return_value = AIMessage(content="Mocked response")
+    with patch("basic_chains.build_chain", return_value=mock_chain) as mock_build:
+        result = run_example()
+        mock_build.assert_called_once()
+        mock_chain.invoke.assert_called_once()
+        args, _ = mock_chain.invoke.call_args
+        # The chain should be invoked with a dictionary containing a "topic" key.
+        assert isinstance(args[0], dict)
+        assert "topic" in args[0]
+        assert "Mocked response" in str(result)
