@@ -22,6 +22,7 @@ Setup:
 The script includes several reusable helpers:
 - `load_documents` loads documents from a directory or returns built-in sample texts.
 - `build_vectorstore` loads documents and creates a vector store, raising an error if no documents are available.
+- `create_retriever` creates a retriever from a vector store with configurable search options.
 - `format_docs` joins the page content of retrieved documents into a single string,
   which is used in the RAG chain to provide context for the chat model.
 - `format_sources` formats retrieved documents with their metadata for display,
@@ -47,6 +48,7 @@ from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import PromptTemplate
+from langchain_core.retrievers import BaseRetriever
 from langchain_core.runnables import RunnablePassthrough
 
 # Default persist directory for the Chroma vector store.
@@ -229,6 +231,29 @@ def load_vector_store(
     )
 
 
+def create_retriever(
+    vectorstore: Chroma,
+    search_type: str = "similarity",
+    search_kwargs: dict | None = None,
+) -> BaseRetriever:
+    """Create a retriever from a vector store.
+
+    Args:
+        vectorstore: A Chroma vector store instance.
+        search_type: The type of search to perform, such as "similarity" or "mmr".
+            Defaults to "similarity".
+        search_kwargs: Additional keyword arguments passed to the search method.
+            For example, {"k": 4} to limit the number of results.
+
+    Returns:
+        A retriever configured to search the vector store.
+    """
+    return vectorstore.as_retriever(
+        search_type=search_type,
+        search_kwargs=search_kwargs or {},
+    )
+
+
 def format_docs(docs: Iterable[Document], separator: str = "\n\n") -> str:
     """Join the content of retrieved documents into a single string.
 
@@ -299,7 +324,7 @@ def main() -> None:
         sys.exit(1)
 
     vectorstore = load_vector_store()
-    retriever = vectorstore.as_retriever()
+    retriever = create_retriever(vectorstore)
 
     # Use init_chat_model to allow provider selection via environment variables.
     chat_model = init_chat_model(
