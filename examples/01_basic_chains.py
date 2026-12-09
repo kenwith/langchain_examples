@@ -8,6 +8,14 @@ LangChain chat model that implements the chat model interface. The
 ``create_model`` function in this example returns a ``ChatOpenAI`` instance,
 but it can be replaced with a model from another provider, such as Anthropic,
 Google, or a local model, without changing the chain construction logic.
+
+Chain building pattern:
+The core pattern is composition via the pipe operator (``|``). A
+``ChatPromptTemplate`` is combined with a chat model and a
+``StrOutputParser`` to form a runnable chain. This chain accepts a
+dictionary with the prompt variables and returns the parsed string output.
+The ``run_example`` function encapsulates this pattern, making it easy to
+invoke the chain with a single question.
 """
 
 from __future__ import annotations
@@ -62,12 +70,11 @@ def build_chain(prompt: ChatPromptTemplate, model: BaseChatModel) -> Runnable:
     return prompt | model | StrOutputParser()
 
 
-def run_chain(question: str, prompt: ChatPromptTemplate, model: BaseChatModel) -> str:
-    """Run a question through the prompt and model.
+def run_example(question: str, prompt: ChatPromptTemplate, model: BaseChatModel) -> str:
+    """Run a single example through the prompt and model.
 
-    This helper keeps prompt construction and model invocation separate
-    from the example logic. It builds a chain from the provided prompt and
-    model, then invokes it with the question.
+    This is the reusable entry point for the chain. It builds a chain from
+    the provided prompt and model, then invokes it with the question.
 
     Args:
         question: The user's question.
@@ -94,7 +101,7 @@ def main() -> None:
 
     for question in questions:
         print(f"Question: {question}")
-        answer = run_chain(question, prompt, model)
+        answer = run_example(question, prompt, model)
         print(f"Answer: {answer}\n")
 
 
