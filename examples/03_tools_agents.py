@@ -11,8 +11,17 @@ of tools. Each tool's name, description, and args_schema are used to generate
 the tool descriptions and input schemas shown to the model. The tools list
 passed to create_react_agent is the registration mechanism; the same list is
 later used by the AgentExecutor to actually run the selected tools.
+
+Custom tools can validate their inputs and raise ToolException to provide
+clear, actionable errors to the agent. The WeatherTool and CalculatorTool in
+this module demonstrate this pattern: they validate user input before
+performing work and raise ToolException for invalid cities, malformed
+expressions, division by zero, or unexpected failures. The AgentExecutor is
+configured with handle_parsing_errors=True so these exceptions are surfaced
+gracefully to the model, which can then adjust its next action.
 """
 
+import ast
 import json
 import re
 from typing import List, Optional, Type
@@ -121,7 +130,8 @@ def validate_expression(expression: str) -> str:
         The stripped expression if valid.
 
     Raises:
-        ToolException: If the expression contains invalid characters or syntax.
+        ToolException: If the expression is empty, contains invalid characters,
+            has invalid syntax, or uses unsupported operations.
     """
     stripped = expression.strip()
     if not stripped:
@@ -131,6 +141,29 @@ def validate_expression(expression: str) -> str:
             "Expression contains invalid characters. "
             "Only digits, +, -, *, /, parentheses, and spaces are allowed."
         )
+    try:
+        tree = ast.parse(stripped, mode="eval")
+    except SyntaxError as e:
+        raise ToolException(f"Invalid expression syntax: {e}")
+
+    allowed_node_types = (
+        ast.Expression,
+        ast.BinOp,
+        ast.UnaryOp,
+        ast.Constant,
+        ast.Add,
+        ast.Sub,
+        ast.Mult,
+        ast.Div,
+        ast.USub,
+        ast.UAdd,
+    )
+    for node in ast.walk(tree):
+        if not isinstance(node, allowed_node_types):
+            raise ToolException(
+                "Expression contains unsupported operations. "
+                "Only +, -, *, /, parentheses, and decimal numbers are allowed."
+            )
     return stripped
 
 
