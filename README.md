@@ -99,7 +99,7 @@ Retrieval-Augmented Generation (RAG) examples show how to combine document retri
 
 ### Agents
 
-Agent examples demonstrate how to build autonomous agents that use tools to complete tasks. They cover ReAct reasoning, tool use, conversational memory, OpenAI tool calling, and structured output.
+Agent examples demonstrate how to build autonomous agents that use tools to complete tasks. They cover ReAct reasoning, tool use, conversational memory, OpenAI tool calling, and structured output. Agent-based structured output is demonstrated in `agent_structured_output.py`, which shows how an agent can return schema-validated data for reliable programmatic consumption.
 
 - `agent_with_tools.py` — Creates an agent that uses a search tool and a calculator.
 - `agent_with_memory.py` — Adds conversational memory to an agent.
@@ -160,19 +160,4 @@ The following table lists every script in `examples/` with a short description. 
 | `ollama_embeddings.py` | Ollama | Generates embeddings with a local model. |
 | `ollama_rag.py` | Ollama | Combines Ollama with a vector store for RAG. |
 | `ollama_tools.py` | Ollama | Uses a local Ollama model with tool calling. |
-| `ollama_structured_output.py` | Ollama | Generates structured output with a local model. |
-| `async_ollama_embeddings.py` | Ollama | Generates embeddings asynchronously with a local Ollama model. |
-
-## Running Examples
-
-Each example is a standalone script. An example can be run by executing it with Python from the repository root. All required environment variables must be set before execution. For examples that use local models via Ollama, Ollama must be installed and running.
-
-## Testing
-
-The `tests/` directory contains automated tests for the examples. The tests use mock-based fixtures to avoid live API calls, making them fast and deterministic. The test suite can be run with:
-
-```bash
-pytest
-```
-
-Tests are organized to mirror the examples and can be run individually or as a whole.
+| `ollama_structured_output.py
