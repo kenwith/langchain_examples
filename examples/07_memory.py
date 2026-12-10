@@ -42,7 +42,12 @@ How to choose:
 - If you want a mix of recent messages and summarized older context:
   ConversationSummaryBufferMemory.
 
-This module illustrates each memory type with a conversation chain.
+Conversation memory setup:
+Memory is attached to a conversation chain by instantiating a memory object and
+passing it to `ConversationChain`. The `create_memory_chain` helper in this
+module takes a memory instance and returns a configured `ConversationChain`
+with an OpenAI LLM. Each demonstration below uses this helper to show how the
+different memory types affect conversation behavior.
 """
 
 import os
@@ -60,7 +65,7 @@ from langchain.memory import (
 # os.environ["OPENAI_API_KEY"] = "your-api-key"
 
 
-def create_chain(memory):
+def create_memory_chain(memory):
     """Create a conversation chain using the given memory."""
     llm = OpenAI(temperature=0)
     return ConversationChain(llm=llm, memory=memory, verbose=True)
@@ -71,7 +76,7 @@ def demonstrate_buffer_memory():
     print("Demonstrating ConversationBufferMemory")
     print("=" * 60)
     memory = ConversationBufferMemory()
-    chain = create_chain(memory)
+    chain = create_memory_chain(memory)
     chain.predict(input="Hi, my name is Alice.")
     chain.predict(input="What is my name?")
 
@@ -81,7 +86,7 @@ def demonstrate_window_memory():
     print("Demonstrating ConversationBufferWindowMemory (k=1)")
     print("=" * 60)
     memory = ConversationBufferWindowMemory(k=1)
-    chain = create_chain(memory)
+    chain = create_memory_chain(memory)
     chain.predict(input="Hi, I like pizza.")
     chain.predict(input="What do I like?")
     chain.predict(input="What was my first message?")
@@ -93,7 +98,7 @@ def demonstrate_summary_memory():
     print("Demonstrating ConversationSummaryMemory")
     print("=" * 60)
     memory = ConversationSummaryMemory(llm=OpenAI(temperature=0))
-    chain = create_chain(memory)
+    chain = create_memory_chain(memory)
     chain.predict(input="Hello, I am Bob.")
     chain.predict(input="What is my name?")
 
@@ -105,7 +110,7 @@ def demonstrate_summary_buffer_memory():
     memory = ConversationSummaryBufferMemory(
         llm=OpenAI(temperature=0), max_token_limit=100
     )
-    chain = create_chain(memory)
+    chain = create_memory_chain(memory)
     chain.predict(
         input="I am learning about LangChain. It provides modules to build "
         "LLM applications. Memory is one of the important components."
