@@ -5,12 +5,15 @@ defined as a TypedDict. The state is a dictionary that is passed between nodes.
 Each node returns a partial dictionary of updates, which LangGraph merges into
 the current state, allowing subsequent nodes to access the accumulated data.
 
-State schema:
-- query: The user's input question (required).
-- answer: The final generated answer (optional, defaults to empty string).
-- steps: A list of strings recording the intermediate processing steps.
+State Schema
+------------
+The state is defined by the ``WorkflowState`` TypedDict, which includes:
 
-The `steps` field uses an `Annotated` type with `operator.add` as a reducer. This
+- ``query``: The user's input question (required).
+- ``answer``: The final generated answer (optional, defaults to empty string).
+- ``steps``: A list of strings recording the intermediate processing steps.
+
+The ``steps`` field uses an ``Annotated`` type with ``operator.add`` as a reducer. This
 means that whenever a node returns a list of new steps, LangGraph automatically
 appends them to the existing list, eliminating the need for manual concatenation
 inside each node. This makes the workflow easier to follow because each node only
@@ -20,7 +23,7 @@ Nodes update state by returning a dictionary with only the keys they modify.
 For example, the retrieve node records a retrieval step, while the generate node
 uses the accumulated state to produce the final answer.
 
-Conditional transitions are handled by a single `route_after_node` function.
+Conditional transitions are handled by a single ``route_after_node`` function.
 This function receives the current state and the name of the node that just
 executed, and returns the next node name. The workflow includes two conditional
 edges that use this function. The first occurs after retrieval: if the query
@@ -30,30 +33,31 @@ contains the word "complex", the answer is routed to a refine node for additiona
 processing; otherwise the workflow terminates. Centralizing the routing logic in
 one function makes the conditional transitions easier to inspect and modify.
 
-The `build_graph()` function compiles the workflow into a reusable graph object,
-and the `WorkflowState` TypedDict provides an explicit state schema that can be
+The ``build_graph()`` function compiles the workflow into a reusable graph object,
+and the ``WorkflowState`` TypedDict provides an explicit state schema that can be
 instantiated and tested independently.
 
-State Flow Through Nodes:
-1. **retrieve**: Receives the initial state with the `query`. It does not modify
-   the `answer` field; it only appends a step indicating that retrieval occurred.
+State Flow Through Nodes
+------------------------
+1. **retrieve**: Receives the initial state with the ``query``. It does not modify
+   the ``answer`` field; it only appends a step indicating that retrieval occurred.
    The updated state now contains the original query and a steps list with one entry.
 
-2. **generate**: Receives the state after retrieval. It uses the `query` to produce
-   an `answer` and appends a step for generation. The state now has both `query`,
-   `answer`, and two steps.
+2. **generate**: Receives the state after retrieval. It uses the ``query`` to produce
+   an ``answer`` and appends a step for generation. The state now has both ``query``,
+   ``answer``, and two steps.
 
 3. **summarize** (alternative to generate): Receives the state after retrieval.
-   It produces a concise `answer` and appends a step for summarization. The state
+   It produces a concise ``answer`` and appends a step for summarization. The state
    ends with the query, a summary answer, and the retrieval + summarization steps.
 
 4. **refine** (alternative to generate): Receives the state after generation.
-   It appends " (refined)" to the existing `answer` and adds a refinement step.
+   It appends " (refined)" to the existing ``answer`` and adds a refinement step.
    The final state contains the refined answer and all steps accumulated so far.
 
-The workflow always starts at the `retrieve` node. After retrieval, the routing
-function decides between `summarize` and `generate`. After generation, it decides
-between `refine` and termination. Both `summarize` and `refine` are terminal nodes.
+The workflow always starts at the ``retrieve`` node. After retrieval, the routing
+function decides between ``summarize`` and ``generate``. After generation, it decides
+between ``refine`` and termination. Both ``summarize`` and ``refine`` are terminal nodes.
 """
 
 from functools import partial
@@ -64,14 +68,36 @@ from langgraph.graph import StateGraph, END
 
 
 class WorkflowState(TypedDict):
-    """State schema for the workflow."""
+    """State schema for the workflow.
+
+    Attributes:
+        query: The user's input question. This field is always present and is
+            used by the nodes to generate responses or make routing decisions.
+        answer: The final generated answer. This field is optional and is only
+            populated by nodes that produce an answer (e.g., generate, summarize,
+            refine). It defaults to an empty string when not set.
+        steps: A list of strings that records each processing step performed by
+            the nodes. The list grows as the workflow progresses, with each node
+            appending its own step description. This field uses an Annotated
+            reducer (``operator.add``) so that LangGraph automatically appends
+            new items to the existing list without manual concatenation.
+    """
     query: str
     answer: NotRequired[str]
     steps: Annotated[List[str], add]
 
 
 class WorkflowStateUpdate(TypedDict, total=False):
-    """Partial state update returned by nodes."""
+    """Partial state update returned by nodes.
+
+    Nodes return this type to specify which fields they want to modify in the
+    current state. Only the fields included here are updated; others remain
+    unchanged.
+
+    Attributes:
+        answer: A new answer string to replace the current one (if any).
+        steps: A list of new step strings to append to the existing steps list.
+    """
     answer: str
     steps: List[str]
 
@@ -79,8 +105,8 @@ class WorkflowStateUpdate(TypedDict, total=False):
 def retrieve_node(state: WorkflowState) -> WorkflowStateUpdate:
     """Simulate document retrieval and record a step.
 
-    This node receives the initial state containing the `query`. It does not
-    generate an answer; it only appends a step to the `steps` list. The state
+    This node receives the initial state containing the ``query``. It does not
+    generate an answer; it only appends a step to the ``steps`` list. The state
     after this node contains the original query and a single step describing
     the retrieval action.
     """
@@ -91,7 +117,7 @@ def generate_node(state: WorkflowState) -> WorkflowStateUpdate:
     """Generate an answer based on the current state.
 
     This node is reached after retrieval (or when the query does not request a
-    summary). It uses the `query` to construct an `answer` and appends a step
+    summary). It uses the ``query`` to construct an ``answer`` and appends a step
     for generation. The state after this node contains the query, the generated
     answer, and the steps accumulated so far (retrieval + generation).
     """
@@ -105,7 +131,7 @@ def summarize_node(state: WorkflowState) -> WorkflowStateUpdate:
     """Generate a concise summary instead of a full answer.
 
     This node is reached after retrieval when the query contains the word
-    "summary". It produces a short `answer` and appends a step for summarization.
+    "summary". It produces a short ``answer`` and appends a step for summarization.
     The state after this node contains the query, the summary answer, and the
     retrieval + summarization steps. This is a terminal node.
     """
@@ -119,7 +145,7 @@ def refine_node(state: WorkflowState) -> WorkflowStateUpdate:
     """Refine the answer by appending a marker and recording the step.
 
     This node is reached after generation when the query contains the word
-    "complex". It takes the existing `answer` (if any), appends " (refined)",
+    "complex". It takes the existing ``answer`` (if any), appends " (refined)",
     and adds a refinement step. The final state contains the refined answer and
     all steps accumulated so far (retrieval, generation, refinement). This is a
     terminal node.
@@ -134,7 +160,7 @@ def route_after_node(state: WorkflowState, node: str) -> str:
     """Return the next node to transition to after a given node.
 
     This function centralizes all conditional routing logic. It inspects the
-    current `state` and the name of the node that just executed, then returns
+    current ``state`` and the name of the node that just executed, then returns
     the name of the next node or the special END marker.
 
     - After "retrieve": if the query contains "summary", route to "summarize";
@@ -158,10 +184,11 @@ def route_after_node(state: WorkflowState, node: str) -> str:
 def build_graph():
     """Build and compile the LangGraph workflow.
 
-    This helper function constructs the state graph by adding all nodes,
-    setting the entry point, and defining both conditional and unconditional
-    edges. The resulting compiled graph can be invoked with a dictionary
-    matching the `WorkflowState` schema.
+    This function is the single entry point for constructing the workflow. It
+    creates a ``StateGraph`` using the ``WorkflowState`` schema, adds all nodes,
+    sets the entry point, and defines both conditional and unconditional edges.
+    The resulting compiled graph can be invoked with a dictionary matching the
+    ``WorkflowState`` schema.
 
     The state flow is as follows:
     - Entry: "retrieve" node.
