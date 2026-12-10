@@ -8,6 +8,7 @@ This example demonstrates how to:
 The script prompts a chat model to generate a joke about a given topic, then validates the structured response before printing it.
 """
 from typing import Annotated, Literal, TypedDict
+import json
 import time
 from pydantic import BaseModel, Field, ValidationError, field_validator, ConfigDict
 from langchain_openai import ChatOpenAI
@@ -22,7 +23,16 @@ class Joke(TypedDict):
 
 
 class JokeValidator(BaseModel):
-    """Pydantic model used to validate and clean a Joke response."""
+    """Validate and clean a joke response from the model.
+
+    The validator ensures that the setup and punchline are non-empty and meet
+    minimum length requirements, and that the rating is one of the allowed
+    literal values. It also strips surrounding whitespace from text fields.
+
+    Usage:
+        validated = JokeValidator.model_validate(response)
+        cleaned = validated.model_dump()
+    """
     model_config = ConfigDict(
         json_schema_extra={
             "examples": [
@@ -73,8 +83,26 @@ class JokeValidator(BaseModel):
         return v
 
 
-def parse_response(response: dict) -> dict:
-    """Validate the model output and return a cleaned dictionary."""
+def parse_output(response: dict | str) -> dict:
+    """Validate a model response and return a cleaned joke dictionary.
+
+    The helper accepts either a dictionary (as produced by
+    ``with_structured_output``) or a JSON string. It validates the response
+    against :class:`JokeValidator` and returns a plain dictionary with the
+    validated fields.
+
+    Args:
+        response: Raw model output, either a dict or a JSON string.
+
+    Returns:
+        A dictionary containing ``setup``, ``punchline``, and ``rating``.
+
+    Raises:
+        ValidationError: If the response does not conform to the schema.
+        json.JSONDecodeError: If a string response is not valid JSON.
+    """
+    if isinstance(response, str):
+        response = json.loads(response)
     validated = JokeValidator.model_validate(response)
     return validated.model_dump()
 
@@ -96,7 +124,7 @@ def generate_joke(chain, topic: str, max_retries: int = 3) -> dict:
     for attempt in range(max_retries):
         try:
             result = chain.invoke({"topic": topic})
-            return parse_response(result)
+            return parse_output(result)
         except ValidationError as e:
             if attempt == max_retries - 1:
                 raise
