@@ -5,9 +5,9 @@ while keeping prompt construction separate from model invocation.
 
 The model initialization is provider-agnostic. The chain helpers accept any
 LangChain chat model that implements the chat model interface. The
-``create_model`` function in this example returns a ``ChatOpenAI`` instance,
-but it can be replaced with a model from another provider, such as Anthropic,
-Google, or a local model, without changing the chain construction logic.
+``create_model`` function in this example uses ``init_chat_model`` to create
+a model, which allows switching providers by changing the model name and
+provider identifier without altering the chain construction logic.
 
 Chain building pattern:
 The core pattern is composition via the pipe operator (``|``). A
@@ -20,11 +20,11 @@ invoke the chain with a single question.
 
 from __future__ import annotations
 
+from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable
-from langchain_openai import ChatOpenAI
 
 
 def create_prompt() -> ChatPromptTemplate:
@@ -42,17 +42,17 @@ def create_prompt() -> ChatPromptTemplate:
     )
 
 
-def create_model() -> ChatOpenAI:
+def create_model() -> BaseChatModel:
     """Create the language model used by the chain.
 
     This example uses OpenAI, but the chain helpers are provider-agnostic.
-    Replacing this function with a different model provider is sufficient
-    to change the model used by the chain.
+    The ``init_chat_model`` function allows switching to another provider by
+    changing the model name and provider identifier.
 
     Returns:
-        ChatOpenAI: A configured ChatOpenAI instance.
+        BaseChatModel: A configured chat model instance.
     """
-    return ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    return init_chat_model("gpt-4o-mini", model_provider="openai", temperature=0)
 
 
 def build_chain(prompt: ChatPromptTemplate, model: BaseChatModel) -> Runnable:
