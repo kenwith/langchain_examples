@@ -9,16 +9,28 @@ Face, or another provider. This includes chat models created via
 model is wrapped in an `LLMChain` that supports async `arun`.
 
 A convenience wrapper, `batch_generate`, provides a simpler interface that
-returns a flat list of generated responses.
+returns a flat list of generated responses. A second convenience helper,
+`batch_prompt`, accepts an LLM and a prompt template directly, constructs an
+`LLMChain` internally, and then delegates to `batch_generate`.
 
 The module also includes formatting helpers to present batch results in a
 uniform way, covering both success and error cases, and helper functions
 `print_batch_results` and `display_batch_results` for clean, human-readable
 output.
+
+Usage notes:
+- `run_batch` is the core async batch processor. It accepts any `LLMChain`
+  with async `arun` support.
+- `batch_generate` wraps `run_batch` and returns a flat list of strings.
+- `batch_prompt` further simplifies setup by accepting an `LLM` and a
+  `PromptTemplate` directly, constructing an `LLMChain` internally.
+- Formatting helpers (`format_batch_results`, `print_batch_results`,
+  `display_batch_results`) are provided for consistent output.
+- The `main` function demonstrates a typical usage pattern.
 """
 
 import asyncio
-from typing import Callable, Dict, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Union
 
 from langchain.chains import LLMChain
 from langchain.llms import OpenAI
@@ -152,6 +164,54 @@ async def batch_generate(
         res.get("result") if res.get("success") else res.get("error", "Unknown error")
         for res in results
     ]
+
+
+async def batch_prompt(
+    prompts: List[str],
+    llm: Optional[Any] = None,
+    prompt_template: Optional[PromptTemplate] = None,
+    llm_chain: Optional[LLMChain] = None,
+    batch_size: int = 2,
+    max_concurrency: Optional[int] = None,
+) -> List[str]:
+    """Generate responses for a list of prompts using a prompt template and LLM.
+
+    This helper accepts either an existing `LLMChain` or an `LLM` and a
+    `PromptTemplate`. If an `LLMChain` is provided, it is used directly.
+    Otherwise, both `llm` and `prompt_template` must be provided to construct
+    an `LLMChain`. The function then delegates to `batch_generate`.
+
+    Args:
+        prompts: A list of prompt strings to process.
+        llm: An LLM instance (e.g., OpenAI, Hugging Face) used to construct an
+            `LLMChain` when `llm_chain` is not provided.
+        prompt_template: A `PromptTemplate` used to construct an `LLMChain` when
+            `llm_chain` is not provided.
+        llm_chain: An existing `LLMChain` with async support. If provided, `llm`
+            and `prompt_template` are ignored.
+        batch_size: Maximum number of prompts to process concurrently per batch.
+        max_concurrency: Maximum number of prompts processed concurrently across
+            all batches.
+
+    Returns:
+        A list of generated responses, one per prompt. Failed prompts are
+        represented by their error message.
+
+    Raises:
+        ValueError: If neither `llm_chain` nor both `llm` and `prompt_template`
+            are provided, or if `prompts` is None or `batch_size` is not a
+            positive integer.
+    """
+    if llm_chain is None:
+        if llm is None or prompt_template is None:
+            raise ValueError("Either llm_chain or both llm and prompt_template must be provided")
+        llm_chain = LLMChain(llm=llm, prompt=prompt_template)
+    return await batch_generate(
+        prompts,
+        llm_chain,
+        batch_size=batch_size,
+        max_concurrency=max_concurrency,
+    )
 
 
 def _format_batch_results(results: List[BatchResult]) -> str:
