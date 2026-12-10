@@ -9,6 +9,8 @@ It also includes standalone helper functions:
 
 - ``compute_accuracy``: Computes accuracy from a list of predictions and
   ground truth labels.
+- ``evaluate_response``: Scores a single prediction against a reference
+  answer and returns a dictionary with the score and an optional comment.
 - ``run_evaluation``: Runs the evaluation using the configured evaluator.
 - ``print_evaluation_summary``: Formats and prints a summary of the scorer
   results returned by the evaluation run.
@@ -71,6 +73,33 @@ def compute_accuracy(
     return matches / len(predictions)
 
 
+def evaluate_response(
+    prediction: str,
+    reference: Optional[str] = None,
+) -> dict:
+    """Score a single prediction against a reference answer.
+
+    This helper wraps ``compute_accuracy`` for a single prediction/reference
+    pair and returns a dictionary suitable for use as an evaluator result.
+    If no reference is provided, the score is 0.0 and a comment explains why.
+
+    Args:
+        prediction: The model's generated response.
+        reference: The reference answer.
+
+    Returns:
+        A dictionary with the score and an optional comment.
+    """
+    if reference is None:
+        return {
+            "score": 0.0,
+            "comment": "No reference answer provided.",
+        }
+
+    score = compute_accuracy([prediction], [reference])
+    return {"score": score}
+
+
 class AccuracyEvaluator(StringEvaluator):
     """Evaluator that computes a simple accuracy metric.
 
@@ -102,14 +131,7 @@ class AccuracyEvaluator(StringEvaluator):
         Returns:
             A dictionary with the score and a comment if no reference is provided.
         """
-        if reference is None:
-            return {
-                "score": 0.0,
-                "comment": "No reference answer provided.",
-            }
-
-        score = compute_accuracy([prediction], [reference])
-        return {"score": score}
+        return evaluate_response(prediction, reference)
 
 
 def build_evaluator() -> RunEvalConfig:
