@@ -1,3 +1,10 @@
+"""Example demonstrating streaming responses from OpenAI using LangChain.
+
+This example shows two ways to stream tokens from a chat model:
+- `stream_tokens` yields tokens without printing.
+- `stream_response` yields tokens while printing them incrementally.
+"""
+
 import os
 from getpass import getpass
 from typing import Iterator, List
@@ -44,17 +51,18 @@ def stream_tokens(model, messages: List[BaseMessage]) -> Iterator[str]:
             yield token
 
 
-def stream_response(model, messages: List[BaseMessage]) -> str:
-    """Stream the model response using a custom callback handler.
+def stream_response(model, messages: List[BaseMessage]) -> Iterator[str]:
+    """Yield text tokens from the model's streaming response while printing them.
 
-    Tokens are printed incrementally via `TokenStreamingHandler`, and the
-    complete response is returned after streaming finishes.
+    Tokens are printed incrementally via `TokenStreamingHandler` and also
+    yielded to the caller for further processing.
     """
     handler = TokenStreamingHandler()
-    for _ in model.stream(messages, config={"callbacks": [handler]}):
-        pass
+    for chunk in model.stream(messages, config={"callbacks": [handler]}):
+        token = chunk.content
+        if isinstance(token, str) and token:
+            yield token
     print()  # newline after streaming
-    return handler.full_response
 
 
 def main() -> None:
@@ -64,7 +72,7 @@ def main() -> None:
     ]
 
     print("Streaming response:\n")
-    full_response = stream_response(model, messages)
+    full_response = "".join(stream_response(model, messages))
     print(f"\nFull response: {full_response}")
 
 
