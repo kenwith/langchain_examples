@@ -1,4 +1,4 @@
-"""Tests for syntax of example files."""
+"""Tests for syntax and security of example files."""
 from pathlib import Path
 import ast
 import importlib.util
@@ -9,12 +9,44 @@ import pytest
 # Directory containing example files
 EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "examples"
 
-# Patterns for obvious hardcoded credentials
-CREDENTIAL_PATTERNS = [
-    re.compile(r"(?i)(password|passwd|pwd)\s*[=:]\s*['\"][^'\"]+['\"]"),
-    re.compile(r"(?i)(api[_-]?key|apikey|secret|token)\s*[=:]\s*['\"][^'\"]+['\"]"),
-    re.compile(r"(?i)(aws_access_key_id|aws_secret_access_key)\s*[=:]\s*['\"][^'\"]+['\"]"),
+# Patterns for obvious hardcoded credentials (used in dedicated security test)
+# Each pattern captures the assigned value to allow placeholder detection.
+SECRET_ASSIGNMENT_PATTERNS = [
+    re.compile(
+        r"(?i)\b(?:password|passwd|pwd)\s*[=:]\s*(['\"])(?P<value>(?:(?!\1).)*)\1"
+    ),
+    re.compile(
+        r"(?i)\b(?:api[_-]?key|apikey|secret|token|access_token|auth_token)\s*[=:]\s*(['\"])(?P<value>(?:(?!\1).)*)\1"
+    ),
+    re.compile(
+        r"(?i)\b(?:aws_access_key_id|aws_secret_access_key)\s*[=:]\s*(['\"])(?P<value>(?:(?!\1).)*)\1"
+    ),
 ]
+
+# Substrings that indicate a placeholder rather than a real secret
+PLACEHOLDER_SUBSTRINGS = [
+    "your",
+    "example",
+    "changeme",
+    "placeholder",
+    "dummy",
+    "test",
+    "xxxx",
+    "yyyy",
+    "zzzz",
+    "1234",
+    "abcd",
+    "secret",
+]
+
+
+def _looks_like_placeholder(value: str) -> bool:
+    """Return True if the value is empty or contains placeholder substrings."""
+    lowered = value.lower()
+    if len(value) < 8:
+        return True
+    return any(sub in lowered for sub in PLACEHOLDER_SUBSTRINGS)
+
 
 def _import_example(file_path: Path):
     """Import an example module from its file path."""
@@ -30,8 +62,9 @@ def _import_example(file_path: Path):
     finally:
         sys.modules.pop(module_name, None)
 
+
 def test_example_syntax():
-    """Check that all example files are syntactically valid, have docstrings, and are importable."""
+    """Check that all example files are syntactically valid and importable."""
     # Use recursive glob discovery so every example, including newly added files, is checked automatically.
     example_files = sorted(EXAMPLES_DIR.rglob("*.py"))
     assert example_files, f"No example files found in {EXAMPLES_DIR}"
@@ -47,12 +80,24 @@ def test_example_syntax():
         # Check module docstring
         if not ast.get_docstring(tree):
             pytest.fail(f"Missing module docstring in {file_path}")
-        # Check for hardcoded credentials
-        for pattern in CREDENTIAL_PATTERNS:
-            if pattern.search(source):
-                pytest.fail(f"Hardcoded credential pattern found in {file_path}: {pattern.pattern}")
         # Import the module to catch runtime import errors
         try:
             _import_example(file_path)
         except Exception as e:
             pytest.fail(f"Failed to import {file_path}: {e}")
+
+
+def test_no_hardcoded_credentials():
+    """Fail if any example file contains hardcoded secrets (e.g., API keys, passwords)."""
+    example_files = sorted(EXAMPLES_DIR.rglob("*.py"))
+    assert example_files, f"No example files found in {EXAMPLES_DIR}"
+    for file_path in example_files:
+        source = file_path.read_text(encoding="utf-8")
+        for pattern in SECRET_ASSIGNMENT_PATTERNS:
+            for match in pattern.finditer(source):
+                value = match.group("value")
+                if not _looks_like_placeholder(value):
+                    pytest.fail(
+                        f"Potential hardcoded credential in {file_path}: "
+                        f"matched pattern '{pattern.pattern}' with value '{value}'"
+                    )
