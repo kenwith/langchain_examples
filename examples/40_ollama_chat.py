@@ -1,16 +1,20 @@
 """Example: Using Ollama with LangChain's init_chat_model.
 
+This script demonstrates how to use LangChain's `init_chat_model` function with
+the Ollama provider to create a chat model and send a prompt. It is designed to
+be run from the command line after installing and starting Ollama and pulling a
+model such as `llama3.1`.
+
 To run this example:
 
 1. Install Ollama from https://ollama.com/ and start the server.
 2. Pull a model, e.g. `ollama pull llama3.1`.
 3. Run this script.
 
-The script uses LangChain's `init_chat_model` function with the Ollama provider
-to create a chat model and send a prompt. It optionally accepts a system prompt
-via the command-line argument `--system-prompt`. When provided, the system prompt
-is included as a system message before the user's message. This is useful for
-setting context or instructions for the model.
+The script optionally accepts a system prompt via the command-line argument
+`--system-prompt`. When provided, the system prompt is included as a system
+message before the user's message. This is useful for setting context or
+instructions for the model.
 
 Example usage with a system prompt:
     python 40_ollama_chat.py --system-prompt "You are a helpful assistant."
@@ -28,15 +32,11 @@ def main(system_prompt: str | None) -> None:
     """Run the chat example with an optional system prompt."""
     llm = init_chat_model("llama3.1", model_provider="ollama")
 
+    messages = [HumanMessage(content="Hello, how are you?")]
     if system_prompt:
-        messages = [
-            SystemMessage(content=system_prompt),
-            HumanMessage(content="Hello, how are you?"),
-        ]
-        response = llm.invoke(messages)
-    else:
-        response = llm.invoke("Hello, how are you?")
+        messages.insert(0, SystemMessage(content=system_prompt))
 
+    response = llm.invoke(messages)
     print(response.content)
 
 
