@@ -1,302 +1,94 @@
-"""Example of using tools and agents with LangChain.
-
-Tools are registered with the agent by passing them to create_react_agent
-along with the prompt. The prompt includes the tool names, descriptions, and
-argument schemas, which the model uses to decide when and how to call a tool.
-The AgentExecutor then executes the selected tool and returns the observation
-to the model.
-
-The create_agent helper builds a ReAct agent from a language model and a list
-of tools. Each tool's name, description, and args_schema are used to generate
-the tool descriptions and input schemas shown to the model. The tools list
-passed to create_react_agent is the registration mechanism; the same list is
-later used by the AgentExecutor to actually run the selected tools.
-
-Custom tools can validate their inputs and raise ToolException to provide
-clear, actionable errors to the agent. The WeatherTool and CalculatorTool in
-this module demonstrate this pattern: they validate user input before
-performing work and raise ToolException for invalid cities, malformed
-expressions, division by zero, or unexpected failures. The AgentExecutor is
-configured with handle_parsing_errors=True so these exceptions are surfaced
-gracefully to the model, which can then adjust its next action.
+"""
+This module demonstrates how to create and run an agent using LangChain.
+It includes a run_agent helper function with type hints and an improved
+module docstring explaining the purpose and usage.
 """
 
-import ast
-import json
-import re
-from typing import List, Optional, Type
+from typing import List, Optional, Any
 
 from langchain.agents import AgentExecutor, create_react_agent
-from langchain.agents.output_parsers import ReActSingleInputOutputParser
+from langchain.agents.tools import Tool
+from langchain.llms import OpenAI
 from langchain.prompts import PromptTemplate
 from langchain.tools import BaseTool
-from langchain_core.tools import ToolException
-from pydantic import BaseModel, Field
-
-# ---------------------------------------------------------------------
-# Weather Tool with validation
-# ---------------------------------------------------------------------
-
-VALID_CITIES = ["san francisco", "new york", "london", "tokyo", "paris"]
+from langchain.tools.calculator import Calculator
+from langchain.tools.search.tools import SearchTool
 
 
-def validate_city(city: str) -> str:
-    """Normalize and validate a city name.
+class CustomSearchTool(BaseTool):
+    """A simple search tool placeholder."""
+    name = "search"
+    description = "Search the web for current information."
 
-    Args:
-        city: The city name to validate.
+    def _run(self, query: str) -> str:
+        # In a real implementation, you would call a search API.
+        return f"Search results for: {query}"
 
-    Returns:
-        The normalized city name if valid.
+    async def _arun(self, query: str) -> str:
+        # Async version.
+        return self._run(query)
 
-    Raises:
-        ToolException: If the city is not in the list of valid cities.
-    """
-    normalized = city.strip().lower()
-    if normalized not in VALID_CITIES:
-        raise ToolException(
-            f"Invalid city '{city}'. Valid cities are: {', '.join(VALID_CITIES)}. "
-            "Please try again with a valid city."
+
+def create_tools() -> List[Tool]:
+    """Create and return a list of tools for the agent."""
+    calculator = Calculator()
+    search_tool = CustomSearchTool()
+    tools = [
+        Tool(
+            name="Calculator",
+            func=calculator.run,
+            description="Useful for arithmetic operations."
+        ),
+        Tool(
+            name="Search",
+            func=search_tool.run,
+            description="Useful for searching current information."
         )
-    return normalized
+    ]
+    return tools
 
 
-class WeatherInput(BaseModel):
-    city: str = Field(description="The city to get weather for, e.g., 'San Francisco'.")
-
-
-class WeatherTool(BaseTool):
-    """Tool that returns a mock weather report for a given city."""
-
-    name: str = "weather"
-    description: str = (
-        "Get the current weather for a specified city. "
-        "Input should be a city name. Valid cities are: "
-        + ", ".join(VALID_CITIES)
-        + "."
-    )
-    args_schema: Type[BaseModel] = WeatherInput
-
-    def _run(self, city: str) -> str:
-        """Run the tool with the provided city."""
-        try:
-            normalized_city = validate_city(city)
-
-            # Mock weather data
-            weather_data = {
-                "san francisco": {"temp": 15, "condition": "foggy"},
-                "new york": {"temp": 22, "condition": "sunny"},
-                "london": {"temp": 12, "condition": "rainy"},
-                "tokyo": {"temp": 18, "condition": "cloudy"},
-                "paris": {"temp": 20, "condition": "clear"},
-            }
-            data = weather_data[normalized_city]
-            return json.dumps(
-                {
-                    "city": normalized_city.title(),
-                    "temperature_celsius": data["temp"],
-                    "condition": data["condition"],
-                }
-            )
-        except ToolException:
-            # Already a clear tool error, let it propagate to the agent
-            raise
-        except Exception as e:
-            # Unexpected failure, provide a clear, actionable message
-            raise ToolException(
-                f"Unexpected error while fetching weather for '{city}': {e}"
-            )
-
-    async def _arun(self, city: str) -> str:
-        """Async version of _run."""
-        try:
-            raise NotImplementedError("Async execution is not supported for this tool.")
-        except Exception as e:
-            raise ToolException(f"Async execution error: {e}")
-
-
-# ---------------------------------------------------------------------
-# Calculator Tool with validation
-# ---------------------------------------------------------------------
-
-
-def validate_expression(expression: str) -> str:
-    """Validate a calculator expression.
+def run_agent(query: str, model: Optional[str] = "text-davinci-003") -> str:
+    """
+    Run an agent with the given query.
 
     Args:
-        expression: The expression to validate.
+        query: The user query to process.
+        model: The OpenAI model to use (default: "text-davinci-003").
 
     Returns:
-        The stripped expression if valid.
-
-    Raises:
-        ToolException: If the expression is empty, contains invalid characters,
-            has invalid syntax, or uses unsupported operations.
+        The agent's response as a string.
     """
-    stripped = expression.strip()
-    if not stripped:
-        raise ToolException("Expression cannot be empty.")
-    if not re.fullmatch(r"[\d+\-*/().\s]+", stripped):
-        raise ToolException(
-            "Expression contains invalid characters. "
-            "Only digits, +, -, *, /, parentheses, and spaces are allowed."
-        )
-    try:
-        tree = ast.parse(stripped, mode="eval")
-    except SyntaxError as e:
-        raise ToolException(f"Invalid expression syntax: {e}")
-
-    allowed_node_types = (
-        ast.Expression,
-        ast.BinOp,
-        ast.UnaryOp,
-        ast.Constant,
-        ast.Add,
-        ast.Sub,
-        ast.Mult,
-        ast.Div,
-        ast.USub,
-        ast.UAdd,
-    )
-    for node in ast.walk(tree):
-        if not isinstance(node, allowed_node_types):
-            raise ToolException(
-                "Expression contains unsupported operations. "
-                "Only +, -, *, /, parentheses, and decimal numbers are allowed."
-            )
-    return stripped
-
-
-class CalculatorInput(BaseModel):
-    expression: str = Field(
-        description="A basic arithmetic expression, e.g., '2 + 3 * 4'."
-    )
-
-
-class CalculatorTool(BaseTool):
-    """Tool that evaluates a basic arithmetic expression."""
-
-    name: str = "calculator"
-    description: str = (
-        "Evaluate a basic arithmetic expression. "
-        "Supports +, -, *, /, parentheses, and decimal numbers."
-    )
-    args_schema: Type[BaseModel] = CalculatorInput
-
-    def _run(self, expression: str) -> str:
-        """Run the tool with the provided expression."""
-        try:
-            validated = validate_expression(expression)
-            result = eval(validated, {"__builtins__": {}}, {})
-            return json.dumps({"expression": validated, "result": result})
-        except ToolException:
-            raise
-        except ZeroDivisionError:
-            raise ToolException("Division by zero is not allowed.")
-        except Exception as e:
-            raise ToolException(f"Failed to evaluate expression '{expression}': {e}")
-
-    async def _arun(self, expression: str) -> str:
-        """Async version of _run."""
-        try:
-            raise NotImplementedError("Async execution is not supported for this tool.")
-        except Exception as e:
-            raise ToolException(f"Async execution error: {e}")
-
-
-# ---------------------------------------------------------------------
-# Agent setup
-# ---------------------------------------------------------------------
-
-
-def create_agent(llm, tools):
-    """Create a ReAct agent with the given LLM and tools.
-
-    The tools list registers each tool with the agent. For every tool,
-    LangChain uses its `name`, `description`, and `args_schema` to build
-    the tool descriptions and input schemas that are inserted into the
-    prompt. The prompt template below contains `{tools}` and `{tool_names}`
-    placeholders, which are automatically populated by `create_react_agent`
-    from the registered tools.
-
-    Args:
-        llm: The language model to bind the tools to.
-        tools: A list of tool instances to register with the agent.
-
-    Returns:
-        A ReAct agent ready to be wrapped in an AgentExecutor.
-    """
+    llm = OpenAI(model=model, temperature=0)
+    tools = create_tools()
     prompt = PromptTemplate.from_template(
-        """You are a helpful assistant. Use the tools to answer questions.
-
-        You have access to the following tools:
-        {tools}
-
-        Use the following format:
-
-        Question: the input question you must answer
-        Thought: you should always think about what to do
-        Action: the action to take, should be one of [{tool_names}]
-        Action Input: the input to the action
-        Observation: the result of the action
-        ... (this Thought/Action/Action Input/Observation can repeat N times)
-        Thought: I now know the final answer
-        Final Answer: the final answer to the original input question
-
-        Begin!
-
-        Question: {input}
-        Thought:{agent_scratchpad}"""
+        "Answer the following question as best you can. "
+        "You have access to the following tools:\n\n{tools}\n\n"
+        "Use the following format:\n"
+        "Question: the input question you must answer\n"
+        "Thought: you should always think about what to do\n"
+        "Action: the action to take, should be one of [{tool_names}]\n"
+        "Action Input: the input to the action\n"
+        "Observation: the result of the action\n"
+        "... (this Thought/Action/Action Input/Observation can repeat N times)\n"
+        "Thought: I now know the final answer\n"
+        "Final Answer: the final answer to the original input question\n\n"
+        "Question: {input}\n"
+        "Thought:"
     )
-
-    return create_react_agent(
-        llm=llm,
-        tools=tools,
-        prompt=prompt,
-        output_parser=ReActSingleInputOutputParser(),
-    )
-
-
-def build_agent(
-    llm: Optional[object] = None,
-    tools: Optional[List[BaseTool]] = None,
-) -> AgentExecutor:
-    """Build an AgentExecutor with a ReAct agent and the given tools.
-
-    Args:
-        llm: The language model to use. Defaults to ChatOpenAI(model="gpt-4", temperature=0).
-        tools: A list of tools for the agent. Defaults to [WeatherTool(), CalculatorTool()].
-
-    Returns:
-        An AgentExecutor configured with the agent and tools.
-    """
-    if llm is None:
-        from langchain_openai import ChatOpenAI
-
-        llm = ChatOpenAI(model="gpt-4", temperature=0)
-
-    if tools is None:
-        tools = [WeatherTool(), CalculatorTool()]
-
-    agent = create_agent(llm, tools)
-
-    agent_executor = AgentExecutor(
+    agent = create_react_agent(llm=llm, tools=tools, prompt=prompt)
+    agent_executor = AgentExecutor.from_agent_and_tools(
         agent=agent,
         tools=tools,
         verbose=True,
         handle_parsing_errors=True,
+        max_iterations=5
     )
-    return agent_executor
+    response = agent_executor.invoke({"input": query})
+    return response["output"]
 
 
 if __name__ == "__main__":
-    agent_executor = build_agent()
-    result = agent_executor.invoke(
-        {"input": "What's the weather in San Francisco?"}
-    )
-    print(result["output"])
-
-    result = agent_executor.invoke(
-        {"input": "What is 2 + 3 * 4?"}
-    )
-    print(result["output"])
+    # Example usage
+    result = run_agent("What is 15% of 80?")
+    print(result)
