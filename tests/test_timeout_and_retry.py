@@ -21,6 +21,7 @@ class FakeRetryModel(BaseChatModel):
     failure_count: int = 0
     sleep_time: float = 0.0
     raise_timeout: bool = False
+    call_count: int = 0
 
     def _generate(
         self,
@@ -29,6 +30,7 @@ class FakeRetryModel(BaseChatModel):
         run_manager: Optional[CallbackManagerForLLMRun] = None,
         **kwargs: Any,
     ) -> ChatResult:
+        self.call_count += 1
         if self.sleep_time > 0:
             import time
             time.sleep(self.sleep_time)
@@ -105,6 +107,56 @@ def test_retry_wrapper_applied():
     # Here we simply check that it still works and returns the response.
     result = retry_model.invoke("Hello")
     assert result.content == "ok"
+
+
+def test_retry_occurs_on_failure():
+    """
+    Verify that retries occur on failure by checking the call count.
+    """
+    model = FakeRetryModel(responses=["success"], failure_count=2)
+    retry_model = model.with_retry(stop_after_attempt=5, wait_exponential_jitter=False)
+
+    result = retry_model.invoke("Hello")
+    assert result.content == "success"
+    assert model.call_count == 3  # 2 failures + 1 success
+
+
+def test_timeout_is_applied():
+    """
+    Verify that a timeout value is applied when using with_timeout.
+    """
+    model = FakeRetryModel(responses=["slow"], sleep_time=0.5)
+    timeout_model = model.with_timeout(0.1)  # 0.1 seconds
+
+    with pytest.raises(TimeoutError):
+        timeout_model.invoke("Hello")
+
+
+def test_retry_with_timeout():
+    """
+    Verify that retry and timeout work together: retries happen on failure,
+    but a timeout is respected for each attempt.
+    """
+    model = FakeRetryModel(responses=["success"], failure_count=1, sleep_time=0.05)
+    # Use a timeout that is longer than the sleep time but short enough to not trigger
+    retry_model = model.with_retry(stop_after_attempt=3, wait_exponential_jitter=False).with_timeout(0.2)
+
+    result = retry_model.invoke("Hello")
+    assert result.content == "success"
+    assert model.call_count == 2  # 1 failure + 1 success
+
+
+def test_timeout_prevents_retry_when_exceeded():
+    """
+    Verify that if a timeout is exceeded, retries do not continue.
+    """
+    model = FakeRetryModel(responses=[], failure_count=10, sleep_time=0.2)
+    # Timeout is shorter than the sleep time, so the first attempt will time out.
+    retry_model = model.with_retry(stop_after_attempt=3, wait_exponential_jitter=False).with_timeout(0.1)
+
+    with pytest.raises(TimeoutError):
+        retry_model.invoke("Hello")
+    assert model.call_count == 1  # Only one attempt before timeout
 
 
 if __name__ == "__main__":
