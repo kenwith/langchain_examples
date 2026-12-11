@@ -19,7 +19,9 @@ DOC_D = Document(page_content="Foxes are wild animals", metadata={"id": 4})
 # | test_reciprocal_rank_fusion_basic | Fuses two ranked lists and verifies ordering and content. |
 # | test_reciprocal_rank_fusion_empty | Returns an empty list when input is empty. |
 # | test_reciprocal_rank_fusion_single_list | Returns the same list when only one ranked list is provided. |
-# | test_reciprocal_rank_fusion_duplicates | Documents appearing in multiple lists are ranked higher. |
+# | test_reciprocal_rank_fusion_ranking_by_score | Verifies the exact ranking order produced by reciprocal rank fusion scores. |
+# | test_reciprocal_rank_fusion_tie_breaking | Verifies deterministic tie-breaking when scores are equal, preserving first-appearance order. |
+# | test_reciprocal_rank_fusion_tie_breaking_reverse | Verifies tie-breaking respects the first-appearance order when input order is reversed. |
 
 def test_reciprocal_rank_fusion_basic():
     """Fuses two ranked lists and verifies ordering and content."""
@@ -45,14 +47,41 @@ def test_reciprocal_rank_fusion_single_list():
     fused = reciprocal_rank_fusion([single])
     assert fused == single
 
-def test_reciprocal_rank_fusion_duplicates():
-    """Documents appearing in multiple lists are ranked higher."""
+def test_reciprocal_rank_fusion_ranking_by_score():
+    """Verifies the exact ranking order produced by reciprocal rank fusion scores."""
+    list1 = [DOC_A, DOC_B, DOC_C]
+    list2 = [DOC_B, DOC_C, DOC_D]
+    fused = reciprocal_rank_fusion([list1, list2])
+    # Expected scores (k=60):
+    # DOC_A: 1/60
+    # DOC_B: 1/61 + 1/60
+    # DOC_C: 1/62 + 1/61
+    # DOC_D: 1/62
+    # Order should be DOC_B, DOC_C, DOC_A, DOC_D.
+    assert [doc.page_content for doc in fused] == [
+        DOC_B.page_content,
+        DOC_C.page_content,
+        DOC_A.page_content,
+        DOC_D.page_content,
+    ]
+
+def test_reciprocal_rank_fusion_tie_breaking():
+    """Verifies deterministic tie-breaking when scores are equal, preserving first-appearance order."""
     list1 = [DOC_A, DOC_B]
     list2 = [DOC_B, DOC_A]
     fused = reciprocal_rank_fusion([list1, list2])
-    # Both documents appear in both lists, so scores are equal; stable sort preserves original order.
+    # Both documents have identical scores; the first appearance in list1 determines order.
     assert fused[0].page_content == DOC_A.page_content
     assert fused[1].page_content == DOC_B.page_content
+
+def test_reciprocal_rank_fusion_tie_breaking_reverse():
+    """Verifies tie-breaking respects the first-appearance order when input order is reversed."""
+    list1 = [DOC_B, DOC_A]
+    list2 = [DOC_A, DOC_B]
+    fused = reciprocal_rank_fusion([list1, list2])
+    # Scores are still identical, but DOC_B appears first in list1.
+    assert fused[0].page_content == DOC_B.page_content
+    assert fused[1].page_content == DOC_A.page_content
 
 if __name__ == "__main__":
     # Small demo of reciprocal_rank_fusion with sample documents.
