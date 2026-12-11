@@ -119,14 +119,16 @@ LangGraph examples explore graph-based workflows for building stateful, multi-st
 
 ### Ollama
 
-These examples focus on using local models via Ollama, enabling offline or privacy-sensitive applications. They cover chat completions, embeddings, RAG, tool calling, structured output, and asynchronous embeddings.
+These examples focus on using local models via Ollama, enabling offline or privacy-sensitive applications. They cover chat completions, embeddings, RAG, tool calling, structured output, caching, and asynchronous embeddings.
 
 - `ollama_chat.py` — Uses a local model for chat completions.
 - `ollama_embeddings.py` — Generates embeddings with a local model.
 - `ollama_rag.py` — Combines Ollama with a vector store for RAG.
 - `ollama_tools.py` — Uses a local Ollama model with tool calling.
 - `ollama_structured_output.py` — Generates structured output with a local model.
+- `ollama_llm_caching.py` — Demonstrates caching of LLM responses to reduce repeated calls.
 - `async_ollama_embeddings.py` — Generates embeddings asynchronously with a local Ollama model.
+- `async_ollama_llm_caching.py` — Demonstrates asynchronous caching of LLM responses with a local Ollama model.
 
 ## Example Index
 
@@ -160,4 +162,33 @@ The following table lists every script in `examples/` with a short description. 
 | `ollama_embeddings.py` | Ollama | Generates embeddings with a local model. |
 | `ollama_rag.py` | Ollama | Combines Ollama with a vector store for RAG. |
 | `ollama_tools.py` | Ollama | Uses a local Ollama model with tool calling. |
-| `ollama_structured_output.py
+| `ollama_structured_output.py` | Ollama | Generates structured output with a local model. |
+| `ollama_llm_caching.py` | Ollama | Demonstrates caching of LLM responses to reduce repeated calls. |
+| `async_ollama_embeddings.py` | Ollama | Generates embeddings asynchronously with a local Ollama model. |
+| `async_ollama_llm_caching.py` | Ollama | Demonstrates asynchronous caching of LLM responses with a local Ollama model. |
+
+## Running Examples
+
+Each example is a standalone Python script that can be executed directly. Ensure that the required dependencies are installed (see `requirements.txt`) and that the appropriate environment variables are set for the provider used by the example. For Ollama examples, ensure that Ollama is installed and running locally, and that the desired model is pulled (e.g., `ollama pull llama3`).
+
+To run an example, use the following command from the repository root:
+
+```bash
+python examples/<script_name>.py
+```
+
+For example:
+
+```bash
+python examples/ollama_chat.py
+```
+
+## Testing
+
+The repository includes a test suite in the `tests/` directory. The tests are designed to run without live API calls, using mock-based fixtures to simulate model responses and external services. To run the tests, use:
+
+```bash
+pytest
+```
+
+The test suite validates prompt construction, chain execution, output parsing, and other core behaviors. Tests are organized to mirror the examples and can be run individually or as a group.
