@@ -1,4 +1,4 @@
-"""Example: Async Streaming with Tool Calls using Ollama.
+"""Example: Async Streaming with Tool Call Arguments using Ollama.
 
 This example demonstrates how to use LangChain's `init_chat_model` function to
 create a chat model with Ollama as the provider, and then use async streaming to
@@ -9,6 +9,7 @@ The example shows:
 - How to define a tool using the `@tool` decorator.
 - How to create a chat model with tool binding.
 - How to stream the model's responses asynchronously.
+- How to stream tool call arguments incrementally as they are generated.
 - How to process tool calls and continue the conversation.
 
 To run this example, ensure that Ollama is running locally and that the
@@ -53,15 +54,33 @@ async def run_async_streaming_with_tools() -> None:
     while True:
         # Stream the response asynchronously.
         full_response = None
+        tool_call_names = {}
+
         async for chunk in model_with_tools.astream(messages):
             # Accumulate the chunks to reconstruct the full AI message.
             if full_response is None:
                 full_response = chunk
             else:
                 full_response += chunk
+
             # Print the content as it streams.
             if chunk.content:
                 print(chunk.content, end="", flush=True)
+
+            # Print tool call arguments incrementally as they are generated.
+            if chunk.tool_call_chunks:
+                for tc_chunk in chunk.tool_call_chunks:
+                    idx = tc_chunk.index
+
+                    # Print the tool name when it first appears.
+                    if tc_chunk.name and idx not in tool_call_names:
+                        print(f"\n[Tool call: {tc_chunk.name}]", end="", flush=True)
+                        tool_call_names[idx] = tc_chunk.name
+
+                    # Print the argument fragments as they stream in.
+                    if tc_chunk.args:
+                        print(tc_chunk.args, end="", flush=True)
+
         print()  # newline after streaming
 
         # If there are no tool calls, we are done.
