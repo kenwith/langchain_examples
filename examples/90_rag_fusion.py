@@ -2,7 +2,7 @@
 Example: RAG-Fusion with a reusable fuse_documents helper.
 """
 
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Optional, Dict
 import numpy as np
 
 
@@ -29,6 +29,36 @@ def rrf_score(
     if normalized_score is not None:
         base += normalized_score * 0.01
     return weight * base
+
+
+def reciprocal_rank_fusion(
+    ranked_lists: List[List[Tuple[str, float]]],
+    k: int = 60,
+    weights: Optional[List[float]] = None,
+) -> Dict[str, float]:
+    """
+    Perform Reciprocal Rank Fusion (RRF) on multiple ranked lists.
+
+    Args:
+        ranked_lists: List of ranked lists, each containing (doc_id, score) tuples.
+                      Scores are expected to be normalized if needed.
+        k: RRF constant (default 60).
+        weights: Optional weights for each ranked list.
+
+    Returns:
+        Dictionary mapping doc_id to fused score.
+    """
+    if weights is None:
+        weights = [1.0] * len(ranked_lists)
+    if len(weights) != len(ranked_lists):
+        raise ValueError("Weights must match number of ranked lists.")
+
+    fused_scores = {}
+    for weight, ranked_list in zip(weights, ranked_lists):
+        for rank, (doc_id, score) in enumerate(ranked_list):
+            contribution = rrf_score(rank + 1, k, weight, score)
+            fused_scores[doc_id] = fused_scores.get(doc_id, 0.0) + contribution
+    return fused_scores
 
 
 def fuse_documents(
@@ -71,15 +101,8 @@ def fuse_documents(
             norm_scores = (raw_scores - min_score) / (max_score - min_score)
         normalized_lists.append(list(zip(doc_ids, norm_scores)))
 
-    # RRF fusion
-    fused_scores = {}
-    for weight, ranked_list in zip(weights, normalized_lists):
-        for rank, (doc_id, score) in enumerate(ranked_list):
-            contribution = rrf_score(rank + 1, k, weight, score)
-            if doc_id in fused_scores:
-                fused_scores[doc_id] += contribution
-            else:
-                fused_scores[doc_id] = contribution
+    # RRF fusion using the standalone helper
+    fused_scores = reciprocal_rank_fusion(normalized_lists, k, weights)
 
     # Sort by fused score descending
     fused_results = sorted(fused_scores.items(), key=lambda x: x[1], reverse=True)
