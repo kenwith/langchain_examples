@@ -48,6 +48,18 @@ def _looks_like_placeholder(value: str) -> bool:
     return any(sub in lowered for sub in PLACEHOLDER_SUBSTRINGS)
 
 
+def _discover_example_files():
+    """Return a sorted list of all Python example files.
+
+    Discovery is performed recursively at test time, so new examples are
+    picked up automatically without any additional configuration.
+    """
+    example_files = sorted(EXAMPLES_DIR.rglob("*.py"))
+    if not example_files:
+        raise FileNotFoundError(f"No example files found in {EXAMPLES_DIR}")
+    return example_files
+
+
 def _import_example(file_path: Path):
     """Import an example module from its file path."""
     rel_path = file_path.relative_to(EXAMPLES_DIR)
@@ -63,11 +75,14 @@ def _import_example(file_path: Path):
         sys.modules.pop(module_name, None)
 
 
-def test_example_syntax():
+@pytest.fixture(scope="session")
+def example_files():
+    """Provide the list of example files to tests."""
+    return _discover_example_files()
+
+
+def test_example_syntax(example_files):
     """Check that all example files are syntactically valid and importable."""
-    # Use recursive glob discovery so every example, including newly added files, is checked automatically.
-    example_files = sorted(EXAMPLES_DIR.rglob("*.py"))
-    assert example_files, f"No example files found in {EXAMPLES_DIR}"
     for file_path in example_files:
         # Read source
         source = file_path.read_text(encoding="utf-8")
@@ -87,10 +102,8 @@ def test_example_syntax():
             pytest.fail(f"Failed to import {file_path}: {e}")
 
 
-def test_no_hardcoded_credentials():
+def test_no_hardcoded_credentials(example_files):
     """Fail if any example file contains hardcoded secrets (e.g., API keys, passwords)."""
-    example_files = sorted(EXAMPLES_DIR.rglob("*.py"))
-    assert example_files, f"No example files found in {EXAMPLES_DIR}"
     for file_path in example_files:
         source = file_path.read_text(encoding="utf-8")
         for pattern in SECRET_ASSIGNMENT_PATTERNS:
