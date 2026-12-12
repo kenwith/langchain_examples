@@ -9,13 +9,23 @@ LangChain chat model that implements the chat model interface. The
 a model, which allows switching providers by changing the model name and
 provider identifier without altering the chain construction logic.
 
-Chain building pattern:
+Chain flow:
 The core pattern is composition via the pipe operator (``|``). A
 ``ChatPromptTemplate`` is combined with a chat model and a
 ``StrOutputParser`` to form a runnable chain. This chain accepts a
 dictionary with the prompt variables and returns the parsed string output.
-The ``run_example`` function encapsulates this pattern, making it easy to
-invoke the chain with a single question.
+The ``build_chain`` function constructs this pipeline, and ``run_example``
+invokes it with a single question. The flow is:
+
+1. The prompt template receives a dictionary containing the question and
+   formats it into a list of chat messages.
+2. The chat model takes those messages and generates a response.
+3. The ``StrOutputParser`` extracts the text content from the model's
+   response, producing a plain string.
+
+The ``format_result`` helper provides a consistent way to display a
+question and its corresponding answer, keeping presentation logic separate
+from chain execution.
 
 Usage:
     The module can be run directly to execute a set of example questions.
@@ -133,16 +143,36 @@ def run_example(question: str, prompt: ChatPromptTemplate, model: BaseChatModel)
     return chain.invoke({"question": question})
 
 
+def format_result(question: str, answer: str) -> str:
+    """Format a question and answer for display.
+
+    This helper keeps presentation logic separate from chain execution.
+    It returns a single string containing the question, the answer, and a
+    trailing blank line, suitable for printing directly.
+
+    Args:
+        question: The user's question.
+        answer: The model's response.
+
+    Returns:
+        str: A formatted string with the question and answer.
+
+    Example:
+        >>> format_result("What is LangChain?", "A framework.")
+        'Question: What is LangChain?\\nAnswer: A framework.\\n'
+    """
+    return f"Question: {question}\nAnswer: {answer}\n"
+
+
 def main() -> None:
     """Run the basic chain examples.
 
     This function creates a default prompt and model, then iterates over a
-    list of example questions. For each question, it invokes the chain and
-    prints both the question and the model's answer.
+    list of example questions. For each question, it invokes the chain,
+    formats the result with ``format_result``, and prints it to stdout.
 
     The questions cover introductory concepts about LangChain and related
-    topics. The output is printed to stdout with a blank line between each
-    question-answer pair.
+    topics.
 
     Example:
         Running the module directly will invoke this function:
@@ -158,9 +188,8 @@ def main() -> None:
     ]
 
     for question in questions:
-        print(f"Question: {question}")
         answer = run_example(question, prompt, model)
-        print(f"Answer: {answer}\n")
+        print(format_result(question, answer))
 
 
 if __name__ == "__main__":
