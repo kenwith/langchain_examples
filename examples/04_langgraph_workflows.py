@@ -21,7 +21,12 @@ declares the new steps it contributes.
 
 Nodes update state by returning a dictionary with only the keys they modify.
 For example, the retrieve node records a retrieval step, while the generate node
-uses the accumulated state to produce the final answer.
+uses the accumulated state to produce the final answer. To make this contract
+explicit, the module defines a ``WorkflowStateUpdate`` TypedDict that represents
+the shape of a partial update. Nodes are expected to return values of this type,
+and the helper function ``make_state_update`` centralizes the construction of
+these updates. This reduces duplication and makes it clear which fields a node
+intends to change.
 
 Conditional transitions are handled by a single ``route_after_node`` function.
 This function receives the current state and the name of the node that just
@@ -58,6 +63,14 @@ State Flow Through Nodes
 The workflow always starts at the ``retrieve`` node. After retrieval, the routing
 function decides between ``summarize`` and ``generate``. After generation, it decides
 between ``refine`` and termination. Both ``summarize`` and ``refine`` are terminal nodes.
+
+Partial Updates
+---------------
+The ``WorkflowStateUpdate`` TypedDict is a ``total=False`` dictionary that defines
+which fields a node may modify. The ``make_state_update`` helper accepts a step
+description and an optional answer, and returns a properly typed update. This
+pattern keeps node implementations concise and ensures that the state transitions
+remain predictable.
 """
 
 from functools import partial
@@ -204,7 +217,7 @@ def route_after_node(state: WorkflowState, node: str) -> str:
     raise ValueError(f"Unknown node for routing: {node}")
 
 
-def build_graph():
+def build_graph() -> "CompiledStateGraph":
     """Build and compile the LangGraph workflow.
 
     This function is the single entry point for constructing the workflow. It
@@ -219,6 +232,9 @@ def build_graph():
       "generate" based on the query content.
     - From "generate", a conditional edge routes to either "refine" or END.
     - "summarize" and "refine" are terminal nodes that directly connect to END.
+
+    Returns:
+        A compiled LangGraph state graph ready to be invoked.
     """
     graph = StateGraph(WorkflowState)
 
