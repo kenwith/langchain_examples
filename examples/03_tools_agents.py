@@ -4,46 +4,33 @@ It includes a run_agent helper function with type hints and an improved
 module docstring explaining the purpose and usage.
 """
 
-from typing import List, Optional, Any
+from typing import List, Optional
 
 from langchain.agents import AgentExecutor, create_react_agent
 from langchain.agents.tools import Tool
 from langchain.llms import OpenAI
 from langchain.prompts import PromptTemplate
-from langchain.tools import BaseTool
+from langchain.tools import tool
 from langchain.tools.calculator import Calculator
-from langchain.tools.search.tools import SearchTool
 
 
-class CustomSearchTool(BaseTool):
-    """A simple search tool placeholder."""
-    name = "search"
-    description = "Search the web for current information."
-
-    def _run(self, query: str) -> str:
-        # In a real implementation, you would call a search API.
-        return f"Search results for: {query}"
-
-    async def _arun(self, query: str) -> str:
-        # Async version.
-        return self._run(query)
+@tool("search")
+def search_tool(query: str) -> str:
+    """Search the web for current information."""
+    # In a real implementation, you would call a search API.
+    return f"Search results for: {query}"
 
 
 def create_tools() -> List[Tool]:
     """Create and return a list of tools for the agent."""
     calculator = Calculator()
-    search_tool = CustomSearchTool()
     tools = [
         Tool(
             name="Calculator",
             func=calculator.run,
             description="Useful for arithmetic operations."
         ),
-        Tool(
-            name="Search",
-            func=search_tool.run,
-            description="Useful for searching current information."
-        )
+        search_tool,
     ]
     return tools
 
