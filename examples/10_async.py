@@ -77,10 +77,41 @@ from langchain_core.prompts import ChatPromptTemplate
 
 
 def get_model():
-    """Initialize a chat model using environment variables."""
+    """Initialize a chat model using environment variables.
+
+    Raises:
+        ValueError: If the provider requires a credential environment variable
+            that is not set.
+        RuntimeError: If the model cannot be initialized for another reason.
+    """
     model_name = os.getenv("MODEL", "gpt-4o-mini")
     model_provider = os.getenv("MODEL_PROVIDER", "openai")
-    return init_chat_model(model_name, model_provider=model_provider)
+
+    credential_env_vars = {
+        "openai": "OPENAI_API_KEY",
+        "anthropic": "ANTHROPIC_API_KEY",
+        "google_genai": "GOOGLE_API_KEY",
+        "google_vertexai": "GOOGLE_APPLICATION_CREDENTIALS",
+        "azure_openai": "AZURE_OPENAI_API_KEY",
+        "mistralai": "MISTRAL_API_KEY",
+        "groq": "GROQ_API_KEY",
+        "together": "TOGETHER_API_KEY",
+    }
+
+    credential_var = credential_env_vars.get(model_provider)
+    if credential_var and not os.getenv(credential_var):
+        raise ValueError(
+            f"Missing credential for model provider '{model_provider}'. "
+            f"The {credential_var} environment variable must be set."
+        )
+
+    try:
+        return init_chat_model(model_name, model_provider=model_provider)
+    except Exception as exc:
+        raise RuntimeError(
+            f"Failed to initialize chat model '{model_name}' with provider "
+            f"'{model_provider}'. Verify the model name and provider credentials."
+        ) from exc
 
 
 def get_chain():
@@ -146,7 +177,11 @@ async def main() -> None:
         "What is the capital of France?",
     ]
 
-    chain = get_chain()
+    try:
+        chain = get_chain()
+    except (ValueError, RuntimeError) as exc:
+        print(f"Configuration error: {exc}")
+        return
 
     # Limit to 3 concurrent requests to avoid overwhelming the API.
     semaphore = asyncio.Semaphore(3)
@@ -191,5 +226,6 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    # asyncio.run creates and manages the event loop for the main coroutine.
+    # The entire async workflow is wrapped in the main coroutine and executed
+    # by asyncio.run, which manages the event loop lifecycle.
     asyncio.run(main())
