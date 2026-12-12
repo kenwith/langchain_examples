@@ -34,9 +34,11 @@ from typing import Any, Callable, Dict, List, Optional, Union
 
 from langchain.chains import LLMChain
 from langchain.llms import OpenAI
+from langchain.llms.base import BaseLLM
 from langchain.prompts import PromptTemplate
 
 BatchResult = Dict[str, Union[str, bool]]
+ProgressCallback = Callable[[int, int], None]
 
 
 async def run_batch(
@@ -44,7 +46,7 @@ async def run_batch(
     llm_chain: LLMChain,
     batch_size: int = 2,
     max_concurrency: Optional[int] = None,
-    progress_callback: Optional[Callable[[int, int], None]] = None,
+    progress_callback: Optional[ProgressCallback] = None,
 ) -> List[BatchResult]:
     """Process multiple inputs in batches using asyncio.
 
@@ -168,7 +170,7 @@ async def batch_generate(
 
 async def batch_prompt(
     prompts: List[str],
-    llm: Optional[Any] = None,
+    llm: Optional[BaseLLM] = None,
     prompt_template: Optional[PromptTemplate] = None,
     llm_chain: Optional[LLMChain] = None,
     batch_size: int = 2,
@@ -290,7 +292,7 @@ def show_progress(completed: int, total: int) -> None:
 
 async def main() -> None:
     """Run a sample batch inference."""
-    llm: OpenAI = OpenAI(temperature=0)
+    llm: BaseLLM = OpenAI(temperature=0)
     prompt_template: PromptTemplate = PromptTemplate.from_template("Question: {question}\nAnswer:")
     llm_chain: LLMChain = LLMChain(llm=llm, prompt=prompt_template)
 
