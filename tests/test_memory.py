@@ -8,6 +8,7 @@ calls.
 |------|-------------|
 | test_format_history_empty | Verifies that an empty history returns an empty string. |
 | test_format_history_messages | Verifies that messages are formatted with role and content. |
+| test_format_history_multiple_turns | Verifies that multiple turns are formatted correctly. |
 | test_main_mocked_model | Verifies that `main()` uses the chat model and prints the response. |
 """
 
@@ -38,6 +39,28 @@ def test_format_history_messages():
     assert "\n" in result
 
 
+def test_format_history_multiple_turns():
+    """Multiple turns should be formatted with each role and content, separated by newlines."""
+    messages = [
+        SimpleNamespace(type="human", content="What is the weather?"),
+        SimpleNamespace(type="ai", content="It is sunny."),
+        SimpleNamespace(type="human", content="Great!"),
+        SimpleNamespace(type="ai", content="Anything else?"),
+    ]
+    result = format_history(messages)
+    assert "What is the weather?" in result
+    assert "It is sunny." in result
+    assert "Great!" in result
+    assert "Anything else?" in result
+    # Ensure each message appears on its own line
+    lines = result.strip().split("\n")
+    assert len(lines) == 4
+    assert "human" in lines[0].lower()
+    assert "ai" in lines[1].lower()
+    assert "human" in lines[2].lower()
+    assert "ai" in lines[3].lower()
+
+
 def test_main_mocked_model():
     """The main flow should use the mocked chat model and print the response."""
     mock_model = Mock()
@@ -55,5 +78,6 @@ def test_main_mocked_model():
 if __name__ == "__main__":
     test_format_history_empty()
     test_format_history_messages()
+    test_format_history_multiple_turns()
     test_main_mocked_model()
     print("All tests passed!")
