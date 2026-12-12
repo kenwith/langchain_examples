@@ -48,6 +48,15 @@ passing it to `ConversationChain`. The `create_memory_chain` helper in this
 module takes a memory instance and returns a configured `ConversationChain`
 with an OpenAI LLM. Each demonstration below uses this helper to show how the
 different memory types affect conversation behavior.
+
+Memory usage notes:
+- Memory objects store conversation history in memory only; they do not persist
+  across process restarts unless backed by an external store.
+- The `memory_key` determines the variable name passed to the prompt. The
+  default is `history` for most memory types.
+- Use `load_memory_variables` to inspect the exact data that will be injected
+  into the prompt. The `print_conversation_history` helper in this module
+  provides a convenient way to do this.
 """
 
 import os
@@ -71,6 +80,23 @@ def create_memory_chain(memory):
     return ConversationChain(llm=llm, memory=memory, verbose=True)
 
 
+def print_conversation_history(memory):
+    """Print the conversation history stored in the given memory object."""
+    variables = memory.load_memory_variables({})
+    for key, value in variables.items():
+        print(f"{key}:")
+        if isinstance(value, str):
+            print(value)
+        elif isinstance(value, list):
+            for message in value:
+                if hasattr(message, "content"):
+                    print(f"{type(message).__name__}: {message.content}")
+                else:
+                    print(message)
+        else:
+            print(value)
+
+
 def demonstrate_buffer_memory():
     print("\n" + "=" * 60)
     print("Demonstrating ConversationBufferMemory")
@@ -79,6 +105,7 @@ def demonstrate_buffer_memory():
     chain = create_memory_chain(memory)
     chain.predict(input="Hi, my name is Alice.")
     chain.predict(input="What is my name?")
+    print_conversation_history(memory)
 
 
 def demonstrate_window_memory():
@@ -91,6 +118,7 @@ def demonstrate_window_memory():
     chain.predict(input="What do I like?")
     chain.predict(input="What was my first message?")
     # The last question will not recall the first message because k=1.
+    print_conversation_history(memory)
 
 
 def demonstrate_summary_memory():
@@ -101,6 +129,7 @@ def demonstrate_summary_memory():
     chain = create_memory_chain(memory)
     chain.predict(input="Hello, I am Bob.")
     chain.predict(input="What is my name?")
+    print_conversation_history(memory)
 
 
 def demonstrate_summary_buffer_memory():
@@ -116,6 +145,7 @@ def demonstrate_summary_buffer_memory():
         "LLM applications. Memory is one of the important components."
     )
     chain.predict(input="What is the summary of what I said?")
+    print_conversation_history(memory)
 
 
 def main():
