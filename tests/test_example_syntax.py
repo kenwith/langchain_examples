@@ -75,36 +75,43 @@ def _import_example(file_path: Path):
         sys.modules.pop(module_name, None)
 
 
-@pytest.fixture(scope="session")
-def example_files():
-    """Provide the list of example files to tests."""
-    return _discover_example_files()
+# Discover example files once at module load so that parametrized tests can use them.
+EXAMPLE_FILES = _discover_example_files()
 
 
-def test_example_syntax(example_files):
-    """Check that all example files are syntactically valid and importable."""
-    for file_path in example_files:
-        # Read source
-        source = file_path.read_text(encoding="utf-8")
-        # Parse and compile to catch syntax errors
-        try:
-            tree = ast.parse(source)
-            compile(source, str(file_path), "exec")
-        except SyntaxError as e:
-            pytest.fail(f"Syntax error in {file_path}: {e}")
-        # Check module docstring
-        if not ast.get_docstring(tree):
-            pytest.fail(f"Missing module docstring in {file_path}")
-        # Import the module to catch runtime import errors
-        try:
-            _import_example(file_path)
-        except Exception as e:
-            pytest.fail(f"Failed to import {file_path}: {e}")
+@pytest.mark.parametrize("file_path", EXAMPLE_FILES, ids=lambda p: str(p.relative_to(EXAMPLES_DIR)))
+def test_example_syntax(file_path):
+    """Check that each example file is syntactically valid."""
+    source = file_path.read_text(encoding="utf-8")
+    try:
+        tree = ast.parse(source)
+        compile(source, str(file_path), "exec")
+    except SyntaxError as e:
+        pytest.fail(f"Syntax error in {file_path}: {e}")
 
 
-def test_no_hardcoded_credentials(example_files):
+@pytest.mark.parametrize("file_path", EXAMPLE_FILES, ids=lambda p: str(p.relative_to(EXAMPLES_DIR)))
+def test_example_module_docstring(file_path):
+    """Check that each example file has a module docstring."""
+    source = file_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    docstring = ast.get_docstring(tree)
+    if not docstring:
+        pytest.fail(f"Missing module docstring in {file_path}")
+
+
+@pytest.mark.parametrize("file_path", EXAMPLE_FILES, ids=lambda p: str(p.relative_to(EXAMPLES_DIR)))
+def test_example_import(file_path):
+    """Check that each example file imports without runtime errors."""
+    try:
+        _import_example(file_path)
+    except Exception as e:
+        pytest.fail(f"Failed to import {file_path}: {e}")
+
+
+def test_no_hardcoded_credentials():
     """Fail if any example file contains hardcoded secrets (e.g., API keys, passwords)."""
-    for file_path in example_files:
+    for file_path in EXAMPLE_FILES:
         source = file_path.read_text(encoding="utf-8")
         for pattern in SECRET_ASSIGNMENT_PATTERNS:
             for match in pattern.finditer(source):
