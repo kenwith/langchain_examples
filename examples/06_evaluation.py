@@ -29,6 +29,7 @@ The evaluation run uses the following metric:
 
 from __future__ import annotations
 
+import os
 from typing import Optional, Sequence
 
 from langchain.evaluation.schema import StringEvaluator
@@ -153,19 +154,49 @@ def run_evaluation(dataset_name: str = "my_dataset") -> "EvaluationResults":
     score model outputs against reference answers from the dataset. The
     results are returned as an ``EvaluationResults`` object.
 
+    This function requires the ``LANGCHAIN_API_KEY`` environment variable to
+    be set. If it is missing, a ``RuntimeError`` is raised with a clear
+    message.
+
     Args:
         dataset_name: The name of the dataset to evaluate. Defaults to
             ``"my_dataset"``.
 
     Returns:
         The evaluation results object containing per-example scores.
+
+    Raises:
+        RuntimeError: If the LangSmith API key is missing or authentication
+            fails.
     """
     eval_config = build_evaluator()
 
-    results = evaluate(
-        dataset_name,
-        evaluators=eval_config,
-    )
+    api_key = os.getenv("LANGCHAIN_API_KEY")
+    if not api_key:
+        raise RuntimeError(
+            "Missing LangSmith API key. Please set the LANGCHAIN_API_KEY "
+            "environment variable to run evaluations."
+        )
+
+    try:
+        results = evaluate(
+            dataset_name,
+            evaluators=eval_config,
+        )
+    except Exception as exc:
+        error_message = str(exc).lower()
+        if (
+            "api key" in error_message
+            or "unauthorized" in error_message
+            or "authentication" in error_message
+        ):
+            raise RuntimeError(
+                "Failed to authenticate with LangSmith. Please check that "
+                "LANGCHAIN_API_KEY is set correctly and has access to the "
+                "dataset."
+            ) from exc
+        raise
+
     return results
 
 
@@ -251,8 +282,12 @@ def format_results(results) -> None:
 
 def main() -> None:
     """Run the evaluation and display the results."""
-    results = run_evaluation()
-    format_results(results)
+    try:
+        results = run_evaluation()
+        format_results(results)
+    except RuntimeError as exc:
+        print(f"Error: {exc}")
+        raise SystemExit(1) from exc
 
 
 if __name__ == "__main__":
