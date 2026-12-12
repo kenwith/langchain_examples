@@ -6,6 +6,11 @@ This example demonstrates how to:
 - Retry the language model call when validation fails, up to a configurable number of attempts.
 
 The script prompts a chat model to generate a joke about a given topic, then validates the structured response before printing it.
+
+Output parsing steps:
+1. The model returns a dictionary matching the TypedDict schema.
+2. ``parse_output`` validates the dictionary against ``JokeValidator``.
+3. If validation fails, ``generate_joke`` retries the model call until a valid response is produced or the retry limit is reached.
 """
 from typing import Annotated, Literal, TypedDict
 import json
@@ -46,15 +51,15 @@ class JokeValidator(BaseModel):
     )
 
     setup: str = Field(
-        description="The setup of the joke",
+        description="The setup of the joke, a short question or statement that sets up the punchline.",
         examples=["Why do programmers prefer dark mode?"],
     )
     punchline: str = Field(
-        description="The punchline of the joke",
+        description="The punchline of the joke, the humorous conclusion that delivers the comedy.",
         examples=["Because light attracts bugs."],
     )
     rating: Literal["funny", "not funny"] = Field(
-        description="How funny the joke is",
+        description="How funny the joke is, either 'funny' or 'not funny'.",
         examples=["funny"],
     )
 
