@@ -2,6 +2,9 @@
 This module demonstrates how to create and run an agent using LangChain.
 It includes a run_agent helper function with type hints and an improved
 module docstring explaining the purpose and usage.
+The agent is configured with a set of tools (search and calculator) and
+uses a ReAct-style prompt to reason and act. The example shows how to
+set up the agent, run it with a query, and handle the response.
 """
 
 from typing import List, Optional
@@ -16,7 +19,13 @@ from langchain.tools.calculator import Calculator
 
 @tool("search")
 def search_tool(query: str) -> str:
-    """Search the web for current information."""
+    """Search the web for current information. Returns a simulated result.
+
+    This tool is a placeholder for a real web search API. In a production
+    environment, this function would call a search engine and return
+    relevant snippets or links. The query parameter should be a string
+    describing the information to look up.
+    """
     # In a real implementation, you would call a search API.
     return f"Search results for: {query}"
 
@@ -28,23 +37,30 @@ def create_tools() -> List[Tool]:
         Tool(
             name="Calculator",
             func=calculator.run,
-            description="Useful for arithmetic operations."
+            description=(
+                "Useful for performing arithmetic calculations such as "
+                "addition, subtraction, multiplication, division, and "
+                "percentages. Input should be a mathematical expression "
+                "as a string, e.g., '15% of 80' or '3 * 4'."
+            ),
         ),
         search_tool,
     ]
     return tools
 
 
-def run_agent(query: str, model: Optional[str] = "text-davinci-003") -> str:
-    """
-    Run an agent with the given query.
+def create_agent(model: str = "text-davinci-003") -> AgentExecutor:
+    """Create and return an agent executor with the given model and default tools.
+
+    This function sets up the language model, tools, and prompt template,
+    then constructs a ReAct agent and wraps it in an AgentExecutor. The
+    executor handles the interaction loop and error recovery.
 
     Args:
-        query: The user query to process.
         model: The OpenAI model to use (default: "text-davinci-003").
 
     Returns:
-        The agent's response as a string.
+        An AgentExecutor instance ready to process queries.
     """
     llm = OpenAI(model=model, temperature=0)
     tools = create_tools()
@@ -71,11 +87,41 @@ def run_agent(query: str, model: Optional[str] = "text-davinci-003") -> str:
         handle_parsing_errors=True,
         max_iterations=5
     )
+    return agent_executor
+
+
+def run_agent(query: str, model: Optional[str] = "text-davinci-003") -> str:
+    """
+    Run an agent with the given query.
+
+    This is a convenience wrapper that creates a fresh agent executor for
+    each call. For multiple queries, consider creating the agent once and
+    reusing it to avoid repeated setup overhead.
+
+    Args:
+        query: The user query to process.
+        model: The OpenAI model to use (default: "text-davinci-003").
+
+    Returns:
+        The agent's response as a string.
+    """
+    agent_executor = create_agent(model=model)
     response = agent_executor.invoke({"input": query})
     return response["output"]
 
 
+def main() -> None:
+    """Demonstrate the agent with a few example queries."""
+    queries = [
+        "What is 15% of 80?",
+        "Who is the president of the United States?",
+        "What is the square root of 144?",
+    ]
+    for query in queries:
+        print(f"Query: {query}")
+        result = run_agent(query)
+        print(f"Result: {result}\n")
+
+
 if __name__ == "__main__":
-    # Example usage
-    result = run_agent("What is 15% of 80?")
-    print(result)
+    main()
