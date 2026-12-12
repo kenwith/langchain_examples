@@ -21,7 +21,10 @@ Setup:
 
 The script includes several reusable helpers:
 - `load_documents` loads documents from a directory or returns built-in sample texts.
+- `create_vector_store` creates a vector store from documents and persists it.
 - `build_vectorstore` loads documents and creates a vector store, raising an error if no documents are available.
+- `load_vector_store` loads an existing vector store from disk.
+- `get_or_create_vectorstore` loads an existing vector store if available, otherwise creates one from documents.
 - `create_retriever` creates a retriever from a vector store with configurable search options.
 - `format_docs` joins the page content of retrieved documents into a single string,
   which is used in the RAG chain to provide context for the chat model.
@@ -232,6 +235,53 @@ def load_vector_store(
     )
 
 
+def get_or_create_vectorstore(
+    directory_path: str | None,
+    persist_directory: str | None = PERSIST_DIRECTORY,
+    embedding: Embeddings | None = None,
+) -> Chroma:
+    """Load an existing vector store if present, otherwise create it from documents.
+
+    This helper simplifies the workflow: if the persist directory exists and contains
+    data, it loads the vector store; otherwise it loads documents (from a directory
+    or built-in samples) and creates a new vector store. Errors during loading or
+    creation are raised with clear messages.
+
+    Args:
+        directory_path: Optional path to a directory containing text files.
+            If None, built-in sample texts are used when creating.
+        persist_directory: Directory where the Chroma vector store is persisted.
+            If None, the vector store is created in memory (no persistence).
+        embedding: An optional embedding model instance. If None, an
+            OpenAIEmbeddings instance is used.
+
+    Returns:
+        A Chroma vector store that is either loaded from disk or newly created.
+
+    Raises:
+        ValueError: If no documents are available for creation or the persist
+            directory exists but is empty (no vector store data).
+    """
+    if persist_directory and os.path.isdir(persist_directory):
+        # Check if the directory contains any files (Chroma persists data as files)
+        if os.listdir(persist_directory):
+            try:
+                return load_vector_store(persist_directory, embedding)
+            except Exception as e:
+                raise RuntimeError(
+                    f"Failed to load vector store from {persist_directory}: {e}"
+                ) from e
+        # Directory exists but is empty; treat as non-existent and create below
+        # Fall through to creation.
+
+    documents = load_documents(directory_path)
+    return create_vector_store(
+        documents,
+        persist_directory=persist_directory,
+        embedding=embedding,
+    )
+
+
 def create_retriever(
     vectorstore: Chroma,
     search_type: str = "similarity",
@@ -310,21 +360,28 @@ def main() -> None:
     if args.create is not None:
         # Create mode: load documents and build the vector store.
         directory_path = args.create if args.create != "" else None
-        documents = load_documents(directory_path)
-        print(f"Loaded {len(documents)} documents.")
-        create_vector_store(documents)
+        try:
+            vectorstore = build_vectorstore(
+                directory_path,
+                persist_directory=PERSIST_DIRECTORY,
+            )
+        except (FileNotFoundError, ValueError) as e:
+            print(f"Error creating vector store: {e}", file=sys.stderr)
+            sys.exit(1)
+        print(f"Loaded {len(vectorstore._collection.count())} documents.")  # approximate
         print(f"Vector store created/updated at {PERSIST_DIRECTORY}.")
         return
 
-    # Query mode: load the existing vector store and answer questions.
-    if not os.path.exists(PERSIST_DIRECTORY):
-        print(
-            "Vector store not found. Run the script with --create to build it first.",
-            file=sys.stderr,
+    # Query mode: use the helper to load or create the vector store.
+    try:
+        vectorstore = get_or_create_vectorstore(
+            directory_path=None,
+            persist_directory=PERSIST_DIRECTORY,
         )
+    except (FileNotFoundError, ValueError, RuntimeError) as e:
+        print(f"Error initializing vector store: {e}", file=sys.stderr)
         sys.exit(1)
 
-    vectorstore = load_vector_store()
     retriever = create_retriever(vectorstore)
 
     # Use init_chat_model to allow provider selection via environment variables.
@@ -357,14 +414,21 @@ def main() -> None:
             break
         if not question:
             continue
-        answer = qa_chain.invoke(question)
-        print(f"Answer: {answer}")
+        try:
+            answer = qa_chain.invoke(question)
+            print(f"Answer: {answer}")
+        except Exception as e:
+            print(f"Error during query: {e}", file=sys.stderr)
+            continue
 
         # Retrieve and display the sources used for the answer
-        sources = retriever.invoke(question)
-        if sources:
-            print("\nSources:")
-            print(format_sources(sources))
+        try:
+            sources = retriever.invoke(question)
+            if sources:
+                print("\nSources:")
+                print(format_sources(sources))
+        except Exception as e:
+            print(f"Error retrieving sources: {e}", file=sys.stderr)
 
 
 if __name__ == "__main__":
