@@ -16,6 +16,18 @@ The core pattern is composition via the pipe operator (``|``). A
 dictionary with the prompt variables and returns the parsed string output.
 The ``run_example`` function encapsulates this pattern, making it easy to
 invoke the chain with a single question.
+
+Usage:
+    The module can be run directly to execute a set of example questions.
+    Alternatively, the individual functions can be imported and used to
+    build custom chains with different prompts and models.
+
+Example:
+    >>> from examples.basic_chains import create_prompt, create_model, run_example
+    >>> prompt = create_prompt()
+    >>> model = create_model()
+    >>> answer = run_example("What is LangChain?", prompt, model)
+    >>> print(answer)
 """
 
 from __future__ import annotations
@@ -30,9 +42,19 @@ from langchain_core.runnables import Runnable
 def create_prompt() -> ChatPromptTemplate:
     """Create the prompt template for the basic chain.
 
+    The template consists of a system instruction and a human message
+    placeholder for the user's question. The system instruction sets the
+    general behavior of the assistant, while the human message is filled
+    at invocation time.
+
     Returns:
         ChatPromptTemplate: A template with a system instruction and a
         human message placeholder for the user's question.
+
+    Example:
+        >>> prompt = create_prompt()
+        >>> prompt
+        ChatPromptTemplate(input_variables=['question'], messages=[...])
     """
     return ChatPromptTemplate.from_messages(
         [
@@ -47,10 +69,16 @@ def create_model() -> BaseChatModel:
 
     This example uses OpenAI, but the chain helpers are provider-agnostic.
     The ``init_chat_model`` function allows switching to another provider by
-    changing the model name and provider identifier.
+    changing the model name and provider identifier. The temperature is set
+    to zero to produce deterministic responses.
 
     Returns:
         BaseChatModel: A configured chat model instance.
+
+    Example:
+        >>> model = create_model()
+        >>> type(model).__name__
+        'ChatOpenAI'
     """
     return init_chat_model("gpt-4o-mini", model_provider="openai", temperature=0)
 
@@ -58,7 +86,10 @@ def create_model() -> BaseChatModel:
 def build_chain(prompt: ChatPromptTemplate, model: BaseChatModel) -> Runnable:
     """Build a runnable chain from a prompt and a model.
 
-    The chain is provider-agnostic and works with any LangChain chat model.
+    The chain is created by composing the prompt, the model, and a
+    ``StrOutputParser`` using the pipe operator. This composition results
+    in a runnable that accepts a dictionary of input variables and returns
+    a string response.
 
     Args:
         prompt: The prompt template to use.
@@ -66,6 +97,13 @@ def build_chain(prompt: ChatPromptTemplate, model: BaseChatModel) -> Runnable:
 
     Returns:
         Runnable: A chain that maps a question to a text response.
+
+    Example:
+        >>> prompt = create_prompt()
+        >>> model = create_model()
+        >>> chain = build_chain(prompt, model)
+        >>> chain.invoke({"question": "What is LangChain?"})
+        'LangChain is a framework for developing applications powered by language models.'
     """
     return prompt | model | StrOutputParser()
 
@@ -83,13 +121,33 @@ def run_example(question: str, prompt: ChatPromptTemplate, model: BaseChatModel)
 
     Returns:
         str: The text response from the model.
+
+    Example:
+        >>> prompt = create_prompt()
+        >>> model = create_model()
+        >>> answer = run_example("What is LangChain?", prompt, model)
+        >>> print(answer)
+        LangChain is a framework for developing applications powered by language models.
     """
     chain = build_chain(prompt, model)
     return chain.invoke({"question": question})
 
 
 def main() -> None:
-    """Run the basic chain examples."""
+    """Run the basic chain examples.
+
+    This function creates a default prompt and model, then iterates over a
+    list of example questions. For each question, it invokes the chain and
+    prints both the question and the model's answer.
+
+    The questions cover introductory concepts about LangChain and related
+    topics. The output is printed to stdout with a blank line between each
+    question-answer pair.
+
+    Example:
+        Running the module directly will invoke this function:
+        >>> python examples/basic_chains.py
+    """
     prompt = create_prompt()
     model = create_model()
 
