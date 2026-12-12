@@ -132,7 +132,7 @@ These examples focus on using local models via Ollama, enabling offline or priva
 
 ## Example Index
 
-The following table lists every script in `examples/` with a short description. The category column refers to the groupings in the previous section.
+The following table lists every script in `examples/` with a short description. The category column refers to the groupings in the previous section. This table is maintained manually and should be updated whenever new examples are added or removed.
 
 | Script | Category | Description |
 | --- | --- | --- |
