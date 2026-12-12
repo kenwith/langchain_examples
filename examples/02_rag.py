@@ -38,6 +38,7 @@ import argparse
 import os
 import sys
 from collections.abc import Iterable
+from typing import Any
 
 from langchain.chat_models import init_chat_model
 from langchain_community.document_loaders import DirectoryLoader, TextLoader
@@ -77,7 +78,7 @@ def load_documents_from_directory(
     glob_pattern: str = "**/*.txt",
     loader_cls: type[BaseLoader] = TextLoader,
     recursive: bool = True,
-    loader_kwargs: dict | None = None,
+    loader_kwargs: dict[str, Any] | None = None,
 ) -> list[Document]:
     """Load documents from a directory using a specified loader.
 
@@ -234,7 +235,7 @@ def load_vector_store(
 def create_retriever(
     vectorstore: Chroma,
     search_type: str = "similarity",
-    search_kwargs: dict | None = None,
+    search_kwargs: dict[str, Any] | None = None,
 ) -> BaseRetriever:
     """Create a retriever from a vector store.
 
