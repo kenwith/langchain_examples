@@ -102,6 +102,29 @@ class WorkflowStateUpdate(TypedDict, total=False):
     steps: List[str]
 
 
+def make_state_update(step: str, answer: str | None = None) -> WorkflowStateUpdate:
+    """Construct a partial state update.
+
+    This helper centralizes the creation of node return values. It always
+    includes a single new step, and optionally a new answer. Using this function
+    reduces duplication and improves readability by making the intent of each
+    node explicit.
+
+    Args:
+        step: A string describing the processing step to append.
+        answer: An optional new answer string. If provided, it will be included
+            in the update.
+
+    Returns:
+        A ``WorkflowStateUpdate`` dictionary containing the step and, if given,
+        the answer.
+    """
+    update: WorkflowStateUpdate = {"steps": [step]}
+    if answer is not None:
+        update["answer"] = answer
+    return update
+
+
 def retrieve_node(state: WorkflowState) -> WorkflowStateUpdate:
     """Simulate document retrieval and record a step.
 
@@ -110,7 +133,7 @@ def retrieve_node(state: WorkflowState) -> WorkflowStateUpdate:
     after this node contains the original query and a single step describing
     the retrieval action.
     """
-    return {"steps": [f"Retrieved documents for: {state['query']}"]}
+    return make_state_update(f"Retrieved documents for: {state['query']}")
 
 
 def generate_node(state: WorkflowState) -> WorkflowStateUpdate:
@@ -121,10 +144,10 @@ def generate_node(state: WorkflowState) -> WorkflowStateUpdate:
     for generation. The state after this node contains the query, the generated
     answer, and the steps accumulated so far (retrieval + generation).
     """
-    return {
-        "answer": f"Answer to '{state['query']}'",
-        "steps": ["Generated answer"],
-    }
+    return make_state_update(
+        "Generated answer",
+        answer=f"Answer to '{state['query']}'",
+    )
 
 
 def summarize_node(state: WorkflowState) -> WorkflowStateUpdate:
@@ -135,10 +158,10 @@ def summarize_node(state: WorkflowState) -> WorkflowStateUpdate:
     The state after this node contains the query, the summary answer, and the
     retrieval + summarization steps. This is a terminal node.
     """
-    return {
-        "answer": f"Summary of '{state['query']}'",
-        "steps": ["Summarized query"],
-    }
+    return make_state_update(
+        "Summarized query",
+        answer=f"Summary of '{state['query']}'",
+    )
 
 
 def refine_node(state: WorkflowState) -> WorkflowStateUpdate:
@@ -150,10 +173,10 @@ def refine_node(state: WorkflowState) -> WorkflowStateUpdate:
     all steps accumulated so far (retrieval, generation, refinement). This is a
     terminal node.
     """
-    return {
-        "answer": state.get("answer", "") + " (refined)",
-        "steps": ["Refined answer"],
-    }
+    return make_state_update(
+        "Refined answer",
+        answer=state.get("answer", "") + " (refined)",
+    )
 
 
 def route_after_node(state: WorkflowState, node: str) -> str:
