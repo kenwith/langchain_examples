@@ -314,9 +314,13 @@ def format_docs(docs: Iterable[Document], separator: str = "\n\n") -> str:
 
     Returns:
         A single string containing the page content of each document,
-        separated by `separator`.
+        separated by `separator`. If `docs` is empty, returns a fallback
+        string indicating that no documents were retrieved.
     """
-    return separator.join(doc.page_content for doc in docs)
+    documents = list(docs)
+    if not documents:
+        return "No relevant documents were found."
+    return separator.join(doc.page_content for doc in documents)
 
 
 def format_sources(docs: Iterable[Document], separator: str = "\n\n") -> str:
