@@ -30,20 +30,24 @@ def search_tool(query: str) -> str:
     return f"Search results for: {query}"
 
 
+@tool("Calculator")
+def custom_calculator(expression: str) -> str:
+    """Evaluate a mathematical expression and return the result.
+
+    This tool demonstrates how to define a custom tool in the same file
+    using the @tool decorator. It supports arithmetic operations such as
+    addition, subtraction, multiplication, division, and percentages.
+    The input should be a mathematical expression as a string, e.g.,
+    '15% of 80' or '3 * 4'.
+    """
+    calculator = Calculator()
+    return calculator.run(expression)
+
+
 def create_tools() -> List[Tool]:
     """Create and return a list of tools for the agent."""
-    calculator = Calculator()
     tools = [
-        Tool(
-            name="Calculator",
-            func=calculator.run,
-            description=(
-                "Useful for performing arithmetic calculations such as "
-                "addition, subtraction, multiplication, division, and "
-                "percentages. Input should be a mathematical expression "
-                "as a string, e.g., '15% of 80' or '3 * 4'."
-            ),
-        ),
+        custom_calculator,
         search_tool,
     ]
     return tools
