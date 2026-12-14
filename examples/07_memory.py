@@ -55,8 +55,9 @@ Memory usage notes:
 - The `memory_key` determines the variable name passed to the prompt. The
   default is `history` for most memory types.
 - Use `load_memory_variables` to inspect the exact data that will be injected
-  into the prompt. The `print_conversation_history` helper in this module
-  provides a convenient way to do this.
+  into the prompt. The `format_conversation_history` helper in this module
+  returns a string suitable for inclusion in a model prompt, and the
+  `print_conversation_history` helper provides a convenient way to display it.
 """
 
 import os
@@ -80,21 +81,40 @@ def create_memory_chain(memory):
     return ConversationChain(llm=llm, memory=memory, verbose=True)
 
 
-def print_conversation_history(memory):
-    """Print the conversation history stored in the given memory object."""
+def format_conversation_history(memory):
+    """Return the conversation history stored in the given memory object as a string.
+
+    This helper renders the loaded memory variables into a single string suitable
+    for inclusion in a model prompt. String values are returned unchanged. List
+    values are formatted as a sequence of messages with role labels derived from
+    the message class name.
+    """
     variables = memory.load_memory_variables({})
+    parts = []
     for key, value in variables.items():
-        print(f"{key}:")
         if isinstance(value, str):
-            print(value)
+            parts.append(value)
         elif isinstance(value, list):
             for message in value:
                 if hasattr(message, "content"):
-                    print(f"{type(message).__name__}: {message.content}")
+                    role = type(message).__name__
+                    if role == "HumanMessage":
+                        role = "Human"
+                    elif role == "AIMessage":
+                        role = "AI"
+                    elif role == "SystemMessage":
+                        role = "System"
+                    parts.append(f"{role}: {message.content}")
                 else:
-                    print(message)
+                    parts.append(str(message))
         else:
-            print(value)
+            parts.append(str(value))
+    return "\n".join(parts)
+
+
+def print_conversation_history(memory):
+    """Print the conversation history stored in the given memory object."""
+    print(format_conversation_history(memory))
 
 
 def demonstrate_buffer_memory():
