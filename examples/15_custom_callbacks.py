@@ -64,6 +64,26 @@ class TokenUsageCallbackHandler(BaseCallbackHandler):
         self.llm_latencies.append(latency)
         return latency
 
+    def _log_token_usage(self, usage: Dict[str, int]) -> None:
+        """Print token usage for a single LLM call.
+
+        Args:
+            usage: A dictionary containing prompt_tokens, completion_tokens,
+                and total_tokens.
+        """
+        prompt_tokens = usage.get("prompt_tokens", 0)
+        completion_tokens = usage.get("completion_tokens", 0)
+        total_tokens = usage.get("total_tokens", 0)
+        print(
+            f"[callback] Token usage - prompt: {prompt_tokens}, "
+            f"completion: {completion_tokens}, total: {total_tokens}"
+        )
+
+        # Accumulate token usage across all LLM calls
+        self.token_usage["prompt_tokens"] += prompt_tokens
+        self.token_usage["completion_tokens"] += completion_tokens
+        self.token_usage["total_tokens"] += total_tokens
+
     def on_chain_start(
         self, serialized: Dict[str, Any], inputs: Dict[str, Any], **kwargs: Any
     ) -> None:
@@ -93,19 +113,7 @@ class TokenUsageCallbackHandler(BaseCallbackHandler):
 
         # Print token usage from the LLM response for this call
         if response.llm_output and "token_usage" in response.llm_output:
-            usage = response.llm_output["token_usage"]
-            prompt_tokens = usage.get("prompt_tokens", 0)
-            completion_tokens = usage.get("completion_tokens", 0)
-            total_tokens = usage.get("total_tokens", 0)
-            print(
-                f"[callback] Token usage - prompt: {prompt_tokens}, "
-                f"completion: {completion_tokens}, total: {total_tokens}"
-            )
-
-            # Accumulate token usage across all LLM calls
-            self.token_usage["prompt_tokens"] += prompt_tokens
-            self.token_usage["completion_tokens"] += completion_tokens
-            self.token_usage["total_tokens"] += total_tokens
+            self._log_token_usage(response.llm_output["token_usage"])
         else:
             print("[callback] No token usage found in LLM output")
 
