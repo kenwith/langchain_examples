@@ -12,9 +12,44 @@ def build_metadata_filter(key: str, value: str) -> str:
     return f'{key} == "{value}"'
 
 
+def build_filter_expression(metadata_filters: dict) -> str:
+    """Combine multiple metadata filters into a single expression."""
+    return " AND ".join(
+        build_metadata_filter(key, value) for key, value in metadata_filters.items()
+    )
+
+
+class FilteredSelfQueryRetriever:
+    """Wrapper that applies a metadata filter to every query."""
+
+    def __init__(self, retriever, filter_expr):
+        self.retriever = retriever
+        self.filter_expr = filter_expr
+
+    def get_relevant_documents(self, query):
+        return self.retriever.get_relevant_documents(query, filter=self.filter_expr)
+
+
+def build_retriever(documents, metadata_field_info, document_contents, metadata_filters=None):
+    """Build a self-query retriever, optionally constrained by metadata filters."""
+    embeddings = OpenAIEmbeddings()
+    vectorstore = Chroma.from_documents(documents, embeddings)
+    llm = OpenAI(temperature=0)
+    retriever = SelfQueryRetriever.from_llm(
+        llm=llm,
+        vectorstore=vectorstore,
+        document_contents=document_contents,
+        metadata_field_info=metadata_field_info,
+    )
+    if metadata_filters:
+        filter_expr = build_filter_expression(metadata_filters)
+        return FilteredSelfQueryRetriever(retriever, filter_expr)
+    return retriever
+
+
 def main():
-    # Set OpenAI API key
-    os.environ["OPENAI_API_KEY"] = "your-api-key"
+    # Ensure the OPENAI_API_KEY environment variable is set before running.
+    # Example: export OPENAI_API_KEY="your-api-key"
 
     # Sample documents with metadata
     documents = [
@@ -23,10 +58,6 @@ def main():
         Document(page_content="Python is a programming language.", metadata={"source": "tech"}),
         Document(page_content="Mountains are tall.", metadata={"source": "geography"}),
     ]
-
-    # Create embeddings and vector store
-    embeddings = OpenAIEmbeddings()
-    vectorstore = Chroma.from_documents(documents, embeddings)
 
     # Define metadata fields for self-query retriever
     metadata_field_info = [
@@ -37,23 +68,23 @@ def main():
         )
     ]
 
-    # Create self-query retriever
-    llm = OpenAI(temperature=0)
-    retriever = SelfQueryRetriever.from_llm(
-        llm=llm,
-        vectorstore=vectorstore,
-        document_contents="Various facts",
-        metadata_field_info=metadata_field_info,
+    # Build a retriever that automatically applies metadata filters
+    metadata_filters = {"source": "tech"}
+    retriever = build_retriever(
+        documents,
+        metadata_field_info,
+        "Various facts",
+        metadata_filters=metadata_filters,
     )
 
-    # Build a metadata filter for source == "tech"
-    filter_expr = build_metadata_filter("source", "tech")
+    # Show the generated filter expression for demonstration
+    filter_expr = build_filter_expression(metadata_filters)
     print(f"Filter expression: {filter_expr}")
 
-    # Query with the filter
+    # Query with the filter baked into the retriever
     query = "What is Python?"
-    self_query_answer = retriever.get_relevant_documents(query, filter=filter_expr)
-    print(f"Answer: {self_query_answer}")
+    answer = retriever.get_relevant_documents(query)
+    print(f"Answer: {answer}")
 
 
 if __name__ == "__main__":
