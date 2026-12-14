@@ -119,7 +119,7 @@ LangGraph examples explore graph-based workflows for building stateful, multi-st
 
 ### Ollama
 
-These examples focus on using local models via Ollama, enabling offline or privacy-sensitive applications. They cover chat completions, embeddings, RAG, tool calling, structured output, caching, and asynchronous embeddings.
+These examples focus on using local models via Ollama, enabling offline or privacy-sensitive applications. They cover chat completions, embeddings, RAG, tool calling, structured output, caching, asynchronous embeddings, and asynchronous query rewriting.
 
 - `ollama_chat.py` — Uses a local model for chat completions.
 - `ollama_embeddings.py` — Generates embeddings with a local model.
@@ -128,6 +128,7 @@ These examples focus on using local models via Ollama, enabling offline or priva
 - `ollama_structured_output.py` — Generates structured output with a local model.
 - `ollama_llm_caching.py` — Demonstrates caching of LLM responses to reduce repeated calls.
 - `async_ollama_embeddings.py` — Generates embeddings asynchronously with a local Ollama model.
+- `async_ollama_query_rewriting.py` — Rewrites queries asynchronously with a local Ollama model.
 - `async_ollama_llm_caching.py` — Demonstrates asynchronous caching of LLM responses with a local Ollama model.
 
 ## Example Index
@@ -165,6 +166,7 @@ The following table lists every script in `examples/` with a short description. 
 | `ollama_structured_output.py` | Ollama | Generates structured output with a local model. |
 | `ollama_llm_caching.py` | Ollama | Demonstrates caching of LLM responses to reduce repeated calls. |
 | `async_ollama_embeddings.py` | Ollama | Generates embeddings asynchronously with a local Ollama model. |
+| `async_ollama_query_rewriting.py` | Ollama | Rewrites queries asynchronously with a local Ollama model. |
 | `async_ollama_llm_caching.py` | Ollama | Demonstrates asynchronous caching of LLM responses with a local Ollama model. |
 
 ## Running Examples
