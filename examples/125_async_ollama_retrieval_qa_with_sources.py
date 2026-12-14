@@ -79,6 +79,13 @@ async def ask_question(question, chain):
     result = await chain.arun(question)
     return result
 
+def format_sources(sources):
+    """Format a list of sources into a consistent, readable string."""
+    if not sources:
+        return "No sources found."
+    lines = ["- " + source for source in sources]
+    return "\n".join(lines)
+
 # ---------------------------------------------------------------------------
 # Main demo
 # ---------------------------------------------------------------------------
@@ -105,8 +112,7 @@ async def main():
     result = await ask_question(question, chain)
     print("Answer:", result["answer"])
     print("\nSources:")
-    for source in result["sources"]:
-        print(f"- {source}")
+    print(format_sources(result["sources"]))
 
 if __name__ == "__main__":
     asyncio.run(main())
