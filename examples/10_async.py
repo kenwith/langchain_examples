@@ -29,9 +29,9 @@ Concurrency pattern:
 - Pass all tasks to `asyncio.gather(..., return_exceptions=True)` so the
   event loop continues even if one task fails, and exceptions are returned
   in the result list.
-- The `async def main()` coroutine is the entry point. It is executed by
-  `asyncio.run(main())`, which creates the event loop, runs the coroutine,
-  and closes the loop.
+- The `async def async_main()` coroutine is the entry point. It is executed
+  by `asyncio.run(async_main())`, which creates the event loop, runs the
+  coroutine, and closes the loop.
 
 Async best practices:
 - Prefer `ainvoke` over the legacy `arun` for new code. `ainvoke` is the
@@ -169,7 +169,7 @@ async def run_concurrently(
     return list(zip(prompts, results))
 
 
-async def main() -> None:
+async def async_main() -> None:
     """Async entry point: run prompts concurrently and demonstrate streaming."""
     prompts = [
         "What is LangChain?",
@@ -225,7 +225,13 @@ async def main() -> None:
     print()
 
 
+def main() -> None:
+    """Synchronous wrapper that runs the async entry point."""
+    asyncio.run(async_main())
+
+
 if __name__ == "__main__":
-    # The entire async workflow is wrapped in the main coroutine and executed
-    # by asyncio.run, which manages the event loop lifecycle.
-    asyncio.run(main())
+    # The entire async workflow is wrapped in the async_main coroutine and
+    # executed by asyncio.run from the synchronous main() wrapper, which
+    # manages the event loop lifecycle.
+    main()
