@@ -11,6 +11,8 @@ It also includes standalone helper functions:
   ground truth labels.
 - ``evaluate_response``: Scores a single prediction against a reference
   answer and returns a dictionary with the score and an optional comment.
+- ``evaluate_answers``: Scores each prediction/reference pair and prints a
+  summary table with per-item scores and overall accuracy.
 - ``run_evaluation``: Runs the evaluation using the configured evaluator.
 - ``print_evaluation_summary``: Formats and prints a summary of the scorer
   results returned by the evaluation run.
@@ -99,6 +101,51 @@ def evaluate_response(
 
     score = compute_accuracy([prediction], [reference])
     return {"score": score}
+
+
+def evaluate_answers(
+    predictions: Sequence[str],
+    ground_truth: Sequence[str],
+) -> None:
+    """Score each prediction against its reference answer and print a summary table.
+
+    This helper computes a score for each prediction/reference pair using
+    :func:`evaluate_response`, prints a row for each pair showing the index,
+    prediction, reference, score, and pass/fail status, and then prints the
+    overall accuracy computed by :func:`compute_accuracy`.
+
+    Args:
+        predictions: A sequence of model predictions.
+        ground_truth: A sequence of ground truth labels.
+
+    Raises:
+        ValueError: If ``predictions`` and ``ground_truth`` have different
+            lengths.
+    """
+    if len(predictions) != len(ground_truth):
+        raise ValueError(
+            "Predictions and ground truth must have the same length."
+        )
+
+    print("\nAnswer Evaluation")
+    print("-----------------")
+    header = f"{'#':<4}{'Prediction':<30}{'Reference':<30}{'Score':<7}Status"
+    print(header)
+    print("-" * len(header))
+
+    for i, (prediction, reference) in enumerate(
+        zip(predictions, ground_truth), start=1
+    ):
+        result = evaluate_response(prediction, reference)
+        score = result["score"]
+        status = "pass" if score >= 0.5 else "fail"
+        print(
+            f"{i:<4}{prediction:<30}{reference:<30}{score:<7.2f}{status}"
+        )
+
+    print("-" * len(header))
+    accuracy = compute_accuracy(predictions, ground_truth)
+    print(f"Overall accuracy: {accuracy:.2f}")
 
 
 class AccuracyEvaluator(StringEvaluator):
