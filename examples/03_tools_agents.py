@@ -19,12 +19,18 @@ from langchain.tools.calculator import Calculator
 
 @tool("search")
 def search_tool(query: str) -> str:
-    """Search the web for current information. Returns a simulated result.
+    """Search the web for current information.
 
-    This tool is a placeholder for a real web search API. In a production
+    This tool is a placeholder for a real web search API. It returns
+    a simulated result that includes the original query. In a production
     environment, this function would call a search engine and return
-    relevant snippets or links. The query parameter should be a string
-    describing the information to look up.
+    relevant snippets or links.
+
+    Args:
+        query: The search query string, e.g., "current weather in London".
+
+    Returns:
+        A string containing the simulated search results.
     """
     # In a real implementation, you would call a search API.
     return f"Search results for: {query}"
@@ -34,11 +40,18 @@ def search_tool(query: str) -> str:
 def custom_calculator(expression: str) -> str:
     """Evaluate a mathematical expression and return the result.
 
-    This tool demonstrates how to define a custom tool in the same file
-    using the @tool decorator. It supports arithmetic operations such as
-    addition, subtraction, multiplication, division, and percentages.
-    The input should be a mathematical expression as a string, e.g.,
-    '15% of 80' or '3 * 4'.
+    Supports arithmetic operations including addition, subtraction,
+    multiplication, division, and percentages. The input should be a
+    mathematical expression as a string, for example:
+    - "15% of 80"
+    - "3 * 4"
+    - "(2 + 3) * 5"
+
+    Args:
+        expression: The mathematical expression to evaluate.
+
+    Returns:
+        The calculated result as a string.
     """
     calculator = Calculator()
     return calculator.run(expression)
