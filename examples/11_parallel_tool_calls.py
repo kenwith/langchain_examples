@@ -56,13 +56,16 @@ class State(TypedDict):
 def dispatch_parallel_tool_calls(tool_calls, tools, logger=None):
     """Execute multiple tool calls in parallel.
 
-    Each tool call is executed concurrently. Failures are logged and returned
-    as error ToolMessages so the agent can recover gracefully. Tool calls are
-    sorted by name before execution for deterministic result ordering.
+    Each tool call is executed concurrently in a ThreadPoolExecutor. The
+    function isolates every tool call so that a failure in one tool does not
+    prevent the others from running. Errors are logged and returned as error
+    ToolMessages, allowing the agent to recover gracefully.
 
-    Note: The returned list of ToolMessages is ordered according to the sorted
-    tool calls (by name), not by the order in which the concurrent executions
-    complete. This ensures a stable, predictable output regardless of timing.
+    Tool calls are sorted by name before execution for deterministic result
+    ordering. The returned list of ToolMessages is ordered according to the
+    sorted tool calls (by name), not by the order in which the concurrent
+    executions complete. This ensures a stable, predictable output regardless
+    of timing.
 
     Args:
         tool_calls: List of tool call dicts from an AIMessage.
@@ -137,7 +140,23 @@ def dispatch_parallel_tool_calls(tool_calls, tools, logger=None):
         }
         for future in as_completed(future_to_index):
             index = future_to_index[future]
-            results[index] = future.result()
+            try:
+                results[index] = future.result()
+            except Exception as exc:
+                # Safety net: even if execute_tool_call itself raises an
+                # unexpected error, convert it to an error ToolMessage so the
+                # agent can still proceed.
+                logger.error(
+                    "Unexpected error while retrieving tool call result: %s",
+                    exc,
+                    exc_info=True,
+                )
+                results[index] = ToolMessage(
+                    content=f"Unexpected error: {exc}",
+                    tool_call_id=f"call_{index}",
+                    name="unknown",
+                    status="error",
+                )
 
     return results
 
