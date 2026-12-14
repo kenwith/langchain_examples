@@ -9,7 +9,7 @@ The script prompts a chat model to generate a joke about a given topic, then val
 
 Output parsing steps:
 1. The model returns a dictionary matching the TypedDict schema.
-2. ``parse_output`` validates the dictionary against ``JokeValidator``.
+2. ``parse_structured_response`` validates the dictionary against ``JokeValidator``.
 3. If validation fails, ``generate_joke`` retries the model call until a valid response is produced or the retry limit is reached.
 """
 from typing import Annotated, Literal, TypedDict
@@ -88,8 +88,8 @@ class JokeValidator(BaseModel):
         return v
 
 
-def parse_output(response: dict | str) -> dict:
-    """Validate a model response and return a cleaned joke dictionary.
+def parse_structured_response(response: dict | str) -> dict:
+    """Extract and validate a model response against the joke schema.
 
     The helper accepts either a dictionary (as produced by
     ``with_structured_output``) or a JSON string. It validates the response
@@ -129,7 +129,7 @@ def generate_joke(chain, topic: str, max_retries: int = 3) -> dict:
     for attempt in range(max_retries):
         try:
             result = chain.invoke({"topic": topic})
-            return parse_output(result)
+            return parse_structured_response(result)
         except ValidationError as e:
             if attempt == max_retries - 1:
                 raise
