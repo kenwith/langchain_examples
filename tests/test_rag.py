@@ -41,3 +41,14 @@ def test_prepare_response_warns_when_no_documents():
     response = rag_example.prepare_response("What is LangChain?", [])
     assert isinstance(response, str)
     assert "warning" in response.lower()
+
+
+def test_format_docs_joins_and_handles_empty_list():
+    """format_docs should join document contents with double newlines and return an empty string for no documents."""
+    rag_example = _load_rag_example()
+    docs = [
+        Document(page_content="First paragraph."),
+        Document(page_content="Second paragraph."),
+    ]
+    assert rag_example.format_docs(docs) == "First paragraph.\n\nSecond paragraph."
+    assert rag_example.format_docs([]) == ""
