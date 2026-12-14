@@ -1,7 +1,7 @@
 """Batch inference example using LangChain.
 
 This module shows how to run batch inference with LangChain in a
-provider-agnostic way. The core function, `run_batch`, relies only on the
+provider-agnostic way. The core function, `_run_batch_core`, relies only on the
 asynchronous interface of `LLMChain`, so the same batch logic can be used
 with any LangChain-compatible LLM, whether from OpenAI, Anthropic, Hugging
 Face, or another provider. This includes chat models created via
@@ -18,10 +18,16 @@ uniform way, covering both success and error cases, and helper functions
 `print_batch_results` and `display_batch_results` for clean, human-readable
 output.
 
+The public `run_batch` helper processes prompts concurrently and returns the
+results as a formatted string, combining the core batch logic with the
+formatting helpers.
+
 Usage notes:
-- `run_batch` is the core async batch processor. It accepts any `LLMChain`
-  with async `arun` support.
-- `batch_generate` wraps `run_batch` and returns a flat list of strings.
+- `_run_batch_core` is the core async batch processor. It accepts any `LLMChain`
+  with async `arun` support and returns a list of result dictionaries.
+- `run_batch` is a higher-level helper that wraps `_run_batch_core` and formats
+  the results into a single string.
+- `batch_generate` wraps `_run_batch_core` and returns a flat list of strings.
 - `batch_prompt` further simplifies setup by accepting an `LLM` and a
   `PromptTemplate` directly, constructing an `LLMChain` internally.
 - Formatting helpers (`format_batch_results`, `print_batch_results`,
@@ -41,7 +47,7 @@ BatchResult = Dict[str, Union[str, bool]]
 ProgressCallback = Callable[[int, int], None]
 
 
-async def run_batch(
+async def _run_batch_core(
     prompts: List[str],
     llm_chain: LLMChain,
     batch_size: int = 2,
@@ -130,6 +136,45 @@ async def run_batch(
     return results
 
 
+async def run_batch(
+    prompts: List[str],
+    llm_chain: LLMChain,
+    batch_size: int = 2,
+    max_concurrency: Optional[int] = None,
+    progress_callback: Optional[ProgressCallback] = None,
+) -> str:
+    """Process multiple prompts concurrently and return formatted results.
+
+    This helper wraps `_run_batch_core` and formats the resulting list of
+    result dictionaries into a single human-readable string. It processes
+    prompts in batches with configurable concurrency, and the output is
+    formatted with numbering and success/error indicators.
+
+    Args:
+        prompts: A list of prompt strings to process.
+        llm_chain: An LLMChain instance with async support.
+        batch_size: Maximum number of prompts to process concurrently per batch.
+        max_concurrency: Maximum number of prompts processed concurrently across
+            all batches.
+        progress_callback: An optional callback invoked after each batch.
+
+    Returns:
+        A formatted string containing the batch results.
+
+    Raises:
+        ValueError: If `prompts` is None, `batch_size` is not a positive integer,
+            or `max_concurrency` is not a positive integer when provided.
+    """
+    results = await _run_batch_core(
+        prompts,
+        llm_chain,
+        batch_size=batch_size,
+        max_concurrency=max_concurrency,
+        progress_callback=progress_callback,
+    )
+    return format_batch_results(results)
+
+
 async def batch_generate(
     prompts: List[str],
     llm_chain: LLMChain,
@@ -138,7 +183,7 @@ async def batch_generate(
 ) -> List[str]:
     """Generate responses for a list of prompts using batch inference.
 
-    This convenience wrapper around `run_batch` returns a flat list of
+    This convenience wrapper around `_run_batch_core` returns a flat list of
     generated responses, one per prompt. If a prompt fails, the corresponding
     entry contains the error message.
 
@@ -156,7 +201,7 @@ async def batch_generate(
     Raises:
         ValueError: If `prompts` is None or `batch_size` is not a positive integer.
     """
-    results = await run_batch(
+    results = await _run_batch_core(
         prompts,
         llm_chain,
         batch_size=batch_size,
@@ -220,7 +265,7 @@ def _format_batch_results(results: List[BatchResult]) -> str:
     """Format batch inference results into a consistent string.
 
     Args:
-        results: A list of result dictionaries from run_batch.
+        results: A list of result dictionaries from _run_batch_core.
 
     Returns:
         A formatted string with one numbered entry per result.
@@ -241,7 +286,7 @@ def format_batch_results(results: List[BatchResult]) -> str:
     helper.
 
     Args:
-        results: A list of result dictionaries from run_batch.
+        results: A list of result dictionaries from _run_batch_core.
 
     Returns:
         A formatted string with one numbered entry per result.
@@ -257,7 +302,7 @@ def print_batch_results(results: List[BatchResult]) -> None:
     use `display_batch_results`.
 
     Args:
-        results: A list of result dictionaries from run_batch.
+        results: A list of result dictionaries from _run_batch_core.
     """
     print(format_batch_results(results))
 
@@ -269,7 +314,7 @@ def display_batch_results(results: List[BatchResult]) -> None:
     of successful and failed prompts.
 
     Args:
-        results: A list of result dictionaries from run_batch.
+        results: A list of result dictionaries from _run_batch_core.
     """
     print("Batch Inference Results")
     print("=======================")
