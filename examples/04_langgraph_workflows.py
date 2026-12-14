@@ -64,6 +64,13 @@ The workflow always starts at the ``retrieve`` node. After retrieval, the routin
 function decides between ``summarize`` and ``generate``. After generation, it decides
 between ``refine`` and termination. Both ``summarize`` and ``refine`` are terminal nodes.
 
+Node Roles
+----------
+- ``retrieve``: Simulates document retrieval and records a step.
+- ``generate``: Generates an answer based on the query.
+- ``summarize``: Produces a concise summary of the query.
+- ``refine``: Refines an existing answer by appending a marker.
+
 Partial Updates
 ---------------
 The ``WorkflowStateUpdate`` TypedDict is a ``total=False`` dictionary that defines
