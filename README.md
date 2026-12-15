@@ -119,7 +119,7 @@ LangGraph examples explore graph-based workflows for building stateful, multi-st
 
 ### Ollama
 
-These examples focus on using local models via Ollama, enabling offline or privacy-sensitive applications. They cover chat completions, embeddings, RAG, tool calling, structured output, caching, asynchronous embeddings, and asynchronous query rewriting.
+These examples focus on using local models via Ollama, enabling offline or privacy-sensitive applications. They cover chat completions, embeddings, RAG, tool calling, structured output, caching, asynchronous embeddings, asynchronous query rewriting, asynchronous HyDE, and asynchronous contextual compression.
 
 - `ollama_chat.py` — Uses a local model for chat completions.
 - `ollama_embeddings.py` — Generates embeddings with a local model.
@@ -129,6 +129,8 @@ These examples focus on using local models via Ollama, enabling offline or priva
 - `ollama_llm_caching.py` — Demonstrates caching of LLM responses to reduce repeated calls.
 - `async_ollama_embeddings.py` — Generates embeddings asynchronously with a local Ollama model.
 - `async_ollama_query_rewriting.py` — Rewrites queries asynchronously with a local Ollama model.
+- `async_ollama_hyde.py` — Generates hypothetical document embeddings asynchronously with a local Ollama model to improve retrieval.
+- `async_ollama_contextual_compression.py` — Compresses retrieved documents asynchronously with a local Ollama model to focus on relevant content.
 - `async_ollama_llm_caching.py` — Demonstrates asynchronous caching of LLM responses with a local Ollama model.
 
 ## Example Index
@@ -167,6 +169,8 @@ The following table lists every script in `examples/` with a short description. 
 | `ollama_llm_caching.py` | Ollama | Demonstrates caching of LLM responses to reduce repeated calls. |
 | `async_ollama_embeddings.py` | Ollama | Generates embeddings asynchronously with a local Ollama model. |
 | `async_ollama_query_rewriting.py` | Ollama | Rewrites queries asynchronously with a local Ollama model. |
+| `async_ollama_hyde.py` | Ollama | Generates hypothetical document embeddings asynchronously with a local Ollama model to improve retrieval. |
+| `async_ollama_contextual_compression.py` | Ollama | Compresses retrieved documents asynchronously with a local Ollama model to focus on relevant content. |
 | `async_ollama_llm_caching.py` | Ollama | Demonstrates asynchronous caching of LLM responses with a local Ollama model. |
 
 ## Running Examples
