@@ -31,11 +31,24 @@ The script includes several reusable helpers:
 - `format_sources` formats retrieved documents with their metadata for display,
   used to show the sources alongside the answer.
 
-Retrieval chain setup:
-In query mode, the script builds a chain that retrieves relevant documents from the vector store,
-formats them into a single context string with `format_docs`, passes the user's question through
-unchanged with `RunnablePassthrough`, and then sends both the context and question to a chat model
-via a prompt template. The model's output is parsed with `StrOutputParser` to produce the final answer.
+Retrieval and generation steps:
+In query mode, the script performs the following steps to generate an answer:
+
+1. **Retrieval**: A retriever is created from the vector store using the `create_retriever`
+   function. This retriever uses a similarity search by default to find the most relevant
+   documents for a given question.
+2. **Context formatting**: The retrieved documents are passed to `format_docs`, which joins
+   their page content into a single context string. This context provides the grounding
+   information for the language model.
+3. **Prompt construction**: A prompt template is used to combine the context and the user's
+   question into a single prompt. The template instructs the model to answer the question
+   based only on the provided context.
+4. **Generation**: The prompt is sent to a chat model (configured via environment variables
+   `CHAT_MODEL` and `CHAT_MODEL_PROVIDER`) through the `init_chat_model` function. The model
+   generates an answer, which is then parsed by `StrOutputParser` to produce the final text.
+5. **Source display**: After generating the answer, the script retrieves the sources again
+   and prints them using `format_sources`, which includes metadata and a snippet of each
+   document, allowing the user to verify the answer's provenance.
 """
 import argparse
 import os
