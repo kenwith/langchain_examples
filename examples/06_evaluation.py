@@ -26,7 +26,8 @@ The evaluation run uses the following metric:
 
 - **Accuracy**: Computed by ``AccuracyEvaluator``. The score is 1.0 if the
   prediction matches the reference answer exactly after stripping surrounding
-  whitespace and converting to lowercase, and 0.0 otherwise.
+  whitespace and converting to lowercase, and 0.0 otherwise. The result is a
+  dictionary with a ``score`` key and an optional ``comment`` key.
 """
 
 from __future__ import annotations
@@ -82,16 +83,22 @@ def evaluate_response(
 ) -> dict:
     """Score a single prediction against a reference answer.
 
-    This helper wraps ``compute_accuracy`` for a single prediction/reference
-    pair and returns a dictionary suitable for use as an evaluator result.
-    If no reference is provided, the score is 0.0 and a comment explains why.
+    The evaluation criteria are identical to :func:`compute_accuracy`: the
+    prediction is considered correct if it matches the reference answer exactly
+    after stripping surrounding whitespace and converting to lowercase. The
+    returned dictionary contains a ``"score"`` key with a float value of 1.0
+    for a match and 0.0 otherwise. If no reference is provided, the score is
+    0.0 and the dictionary also contains a ``"comment"`` key explaining that no
+    reference answer was supplied.
 
     Args:
         prediction: The model's generated response.
         reference: The reference answer.
 
     Returns:
-        A dictionary with the score and an optional comment.
+        A dictionary with the score and an optional comment. The ``"score"``
+        value is a float in ``{0.0, 1.0}``. The ``"comment"`` key is present
+        only when the score cannot be computed normally.
     """
     if reference is None:
         return {
