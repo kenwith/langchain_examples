@@ -49,6 +49,15 @@ module takes a memory instance and returns a configured `ConversationChain`
 with an OpenAI LLM. Each demonstration below uses this helper to show how the
 different memory types affect conversation behavior.
 
+Persistence across turns:
+Conversation memory persists across turns by accumulating state inside the
+memory object. Each call to `chain.predict` updates the memory with the latest
+input and output, so subsequent calls can access the accumulated history. This
+allows a chain to maintain context over a multi-turn conversation. The memory
+is not persisted across process restarts unless backed by an external store.
+Use `clear_conversation` to reset the memory state between independent
+conversations.
+
 Memory usage notes:
 - Memory objects store conversation history in memory only; they do not persist
   across process restarts unless backed by an external store.
@@ -58,6 +67,8 @@ Memory usage notes:
   into the prompt. The `format_conversation_history` helper in this module
   returns a string suitable for inclusion in a model prompt, and the
   `print_conversation_history` helper provides a convenient way to display it.
+- Use `clear_conversation` to reset the memory state between independent
+  conversations or sessions.
 """
 
 import os
@@ -115,6 +126,16 @@ def format_conversation_history(memory):
 def print_conversation_history(memory):
     """Print the conversation history stored in the given memory object."""
     print(format_conversation_history(memory))
+
+
+def clear_conversation(memory):
+    """Clear the conversation history stored in the given memory object.
+
+    This helper resets the memory state so that a fresh conversation can begin.
+    It is useful when reusing a chain or memory instance across independent
+    sessions.
+    """
+    memory.clear()
 
 
 def demonstrate_buffer_memory():
