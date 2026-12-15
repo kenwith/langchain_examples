@@ -38,8 +38,9 @@ contains the word "complex", the answer is routed to a refine node for additiona
 processing; otherwise the workflow terminates. Centralizing the routing logic in
 one function makes the conditional transitions easier to inspect and modify.
 
-The ``build_graph()`` function compiles the workflow into a reusable graph object,
-and the ``WorkflowState`` TypedDict provides an explicit state schema that can be
+The ``create_graph()`` helper constructs the uncompiled state graph, and the
+``build_graph()`` function compiles it into a reusable graph object. The
+``WorkflowState`` TypedDict provides an explicit state schema that can be
 instantiated and tested independently.
 
 State Flow Through Nodes
@@ -60,9 +61,31 @@ State Flow Through Nodes
    It appends " (refined)" to the existing ``answer`` and adds a refinement step.
    The final state contains the refined answer and all steps accumulated so far.
 
-The workflow always starts at the ``retrieve`` node. After retrieval, the routing
-function decides between ``summarize`` and ``generate``. After generation, it decides
-between ``refine`` and termination. Both ``summarize`` and ``refine`` are terminal nodes.
+Node Transitions
+----------------
+The graph is organized as follows:
+
+- The workflow always starts at the ``retrieve`` node.
+- After ``retrieve``, the ``route_after_node`` function checks whether the query
+  contains the word "summary". If it does, the workflow transitions to
+  ``summarize``; otherwise it transitions to ``generate``.
+- After ``generate``, the same routing function checks whether the query contains
+  the word "complex". If it does, the workflow transitions to ``refine``;
+  otherwise it terminates.
+- Both ``summarize`` and ``refine`` are terminal nodes and transition directly
+  to ``END``.
+
+The resulting topology can be represented as::
+
+    retrieve
+       |
+       +-- "summary" in query --> summarize --> END
+       |
+       +-- otherwise ----------> generate
+                                    |
+                                    +-- "complex" in query --> refine --> END
+                                    |
+                                    +-- otherwise ----------> END
 
 Node Roles
 ----------
@@ -224,24 +247,16 @@ def route_after_node(state: WorkflowState, node: str) -> str:
     raise ValueError(f"Unknown node for routing: {node}")
 
 
-def build_graph() -> "CompiledStateGraph":
-    """Build and compile the LangGraph workflow.
+def create_graph() -> "StateGraph":
+    """Create the LangGraph state graph without compiling it.
 
-    This function is the single entry point for constructing the workflow. It
-    creates a ``StateGraph`` using the ``WorkflowState`` schema, adds all nodes,
-    sets the entry point, and defines both conditional and unconditional edges.
-    The resulting compiled graph can be invoked with a dictionary matching the
-    ``WorkflowState`` schema.
-
-    The state flow is as follows:
-    - Entry: "retrieve" node.
-    - From "retrieve", a conditional edge routes to either "summarize" or
-      "generate" based on the query content.
-    - From "generate", a conditional edge routes to either "refine" or END.
-    - "summarize" and "refine" are terminal nodes that directly connect to END.
+    This helper constructs the ``StateGraph`` using the ``WorkflowState`` schema,
+    registers all nodes, sets the entry point, and configures the conditional
+    and unconditional edges. It returns the uncompiled graph, which can be
+    inspected, visualized, or compiled later with :meth:`compile`.
 
     Returns:
-        A compiled LangGraph state graph ready to be invoked.
+        An uncompiled ``StateGraph`` instance configured with all nodes and edges.
     """
     graph = StateGraph(WorkflowState)
 
@@ -275,7 +290,27 @@ def build_graph() -> "CompiledStateGraph":
     graph.add_edge("summarize", END)
     graph.add_edge("refine", END)
 
-    return graph.compile()
+    return graph
+
+
+def build_graph() -> "CompiledStateGraph":
+    """Build and compile the LangGraph workflow.
+
+    This function uses :func:`create_graph` to construct the state graph and
+    then compiles it for invocation. The compiled graph can be invoked with a
+    dictionary matching the ``WorkflowState`` schema.
+
+    The state flow is as follows:
+    - Entry: "retrieve" node.
+    - From "retrieve", a conditional edge routes to either "summarize" or
+      "generate" based on the query content.
+    - From "generate", a conditional edge routes to either "refine" or END.
+    - "summarize" and "refine" are terminal nodes that directly connect to END.
+
+    Returns:
+        A compiled LangGraph state graph ready to be invoked.
+    """
+    return create_graph().compile()
 
 
 def main():
