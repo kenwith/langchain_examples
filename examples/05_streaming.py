@@ -13,6 +13,10 @@ Observing streamed tokens:
 - To display tokens in real time while still having access to the full
   response, iterate over the generator returned by `stream_tokens`.
   Each token is printed as it arrives and also yielded to the caller.
+- The `stream_tokens` helper encapsulates the token iteration logic,
+  hiding the chunk structure of the underlying streaming API. Callers
+  only need to consume the yielded tokens, making it easy to build
+  custom streaming workflows or accumulate the full response.
 
 Usage:
     Run the script directly to see a sample streaming response and the
@@ -59,11 +63,16 @@ def _extract_token(chunk) -> Optional[str]:
 def stream_tokens(model, messages: List[BaseMessage]) -> Iterator[str]:
     """Yield text tokens from the model's streaming response while printing them.
 
-    Tokens are printed incrementally to stdout without newlines as they
-    arrive, and are also yielded to the caller for further processing.
-    This is useful for real-time display while still allowing the caller
-    to collect the full response. To observe the tokens in real time,
-    iterate over the generator; each token will be printed as it arrives.
+    This helper encapsulates the token iteration logic for streaming chat
+    models. It consumes the chunk stream from `model.stream(messages)`,
+    extracts text tokens using `_extract_token`, and for each token:
+
+    - Prints the token to stdout without a trailing newline, flushing the
+      output buffer so the token appears immediately.
+    - Yields the token to the caller, allowing the caller to accumulate the
+      full response or process tokens as they arrive.
+
+    Non-text chunks (e.g., metadata or empty content) are silently skipped.
 
     Args:
         model: The chat model instance supporting streaming.
