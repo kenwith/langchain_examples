@@ -5,8 +5,11 @@ module docstring explaining the purpose and usage.
 The agent is configured with a set of tools (search and calculator) and
 uses a ReAct-style prompt to reason and act. The example shows how to
 set up the agent, run it with a query, and handle the response.
+It also validates that required provider credentials are present before
+execution, and wraps tool execution to provide clear error messages.
 """
 
+import os
 from typing import List, Optional
 
 from langchain.agents import AgentExecutor, create_react_agent
@@ -73,12 +76,26 @@ def create_agent(model: str = "text-davinci-003") -> AgentExecutor:
     then constructs a ReAct agent and wraps it in an AgentExecutor. The
     executor handles the interaction loop and error recovery.
 
+    Before creating the language model, the function checks that the
+    required provider credentials are available. If the OPENAI_API_KEY
+    environment variable is not set, a ValueError is raised with a clear
+    message.
+
     Args:
         model: The OpenAI model to use (default: "text-davinci-003").
 
     Returns:
         An AgentExecutor instance ready to process queries.
+
+    Raises:
+        ValueError: If the OPENAI_API_KEY environment variable is not set.
     """
+    if not os.getenv("OPENAI_API_KEY"):
+        raise ValueError(
+            "Missing OpenAI API key. Set the OPENAI_API_KEY environment variable "
+            "to use this agent."
+        )
+
     llm = OpenAI(model=model, temperature=0)
     tools = create_tools()
     prompt = PromptTemplate.from_template(
@@ -109,11 +126,16 @@ def create_agent(model: str = "text-davinci-003") -> AgentExecutor:
 
 def run_agent(query: str, model: Optional[str] = "text-davinci-003") -> str:
     """
-    Run an agent with the given query.
+    Run an agent with the given query, wrapping tool execution and providing
+    clear error messages for missing provider credentials.
 
-    This is a convenience wrapper that creates a fresh agent executor for
-    each call. For multiple queries, consider creating the agent once and
-    reusing it to avoid repeated setup overhead.
+    This convenience wrapper creates a fresh agent executor for each call.
+    It relies on create_agent to validate credentials and set up the executor.
+    The agent invocation is wrapped in a try/except block so that any errors
+    during tool execution are re-raised with additional context.
+
+    For multiple queries, consider creating the agent once and reusing it to
+    avoid repeated setup overhead.
 
     Args:
         query: The user query to process.
@@ -121,9 +143,16 @@ def run_agent(query: str, model: Optional[str] = "text-davinci-003") -> str:
 
     Returns:
         The agent's response as a string.
+
+    Raises:
+        ValueError: If the required provider credentials are missing.
+        RuntimeError: If the agent execution fails for any other reason.
     """
     agent_executor = create_agent(model=model)
-    response = agent_executor.invoke({"input": query})
+    try:
+        response = agent_executor.invoke({"input": query})
+    except Exception as exc:
+        raise RuntimeError(f"Agent execution failed: {exc}") from exc
     return response["output"]
 
 
