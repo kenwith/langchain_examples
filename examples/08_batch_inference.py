@@ -8,26 +8,33 @@ Face, or another provider. This includes chat models created via
 `init_chat_model` from `langchain.chat_models`, as long as the resulting
 model is wrapped in an `LLMChain` that supports async `arun`.
 
-A convenience wrapper, `batch_generate`, provides a simpler interface that
-returns a flat list of generated responses. A second convenience helper,
-`batch_prompt`, accepts an LLM and a prompt template directly, constructs an
-`LLMChain` internally, and then delegates to `batch_generate`.
+Batch execution is performed concurrently using `asyncio.gather`. Prompts are
+processed in batches of configurable size (`batch_size`), with each batch
+running its prompts concurrently. An optional semaphore (`max_concurrency`)
+limits the total number of prompts in flight across all batches, and an
+optional progress callback reports completion after each batch.
+
+The public `process_batch` helper exposes the raw batch execution and returns
+a list of result dictionaries, including success flags and error messages.
+`run_batch` wraps `process_batch` and formats the results into a single
+human-readable string. `batch_generate` wraps `process_batch` and returns a
+flat list of generated responses. `batch_prompt` accepts an LLM and a prompt
+template directly, constructs an `LLMChain` internally, and then delegates to
+`batch_generate`.
 
 The module also includes formatting helpers to present batch results in a
 uniform way, covering both success and error cases, and helper functions
 `print_batch_results` and `display_batch_results` for clean, human-readable
 output.
 
-The public `run_batch` helper processes prompts concurrently and returns the
-results as a formatted string, combining the core batch logic with the
-formatting helpers.
-
 Usage notes:
 - `_run_batch_core` is the core async batch processor. It accepts any `LLMChain`
   with async `arun` support and returns a list of result dictionaries.
-- `run_batch` is a higher-level helper that wraps `_run_batch_core` and formats
+- `process_batch` is a public wrapper around `_run_batch_core` that returns the
+  same list of result dictionaries.
+- `run_batch` is a higher-level helper that wraps `process_batch` and formats
   the results into a single string.
-- `batch_generate` wraps `_run_batch_core` and returns a flat list of strings.
+- `batch_generate` wraps `process_batch` and returns a flat list of strings.
 - `batch_prompt` further simplifies setup by accepting an `LLM` and a
   `PromptTemplate` directly, constructing an `LLMChain` internally.
 - Formatting helpers (`format_batch_results`, `print_batch_results`,
@@ -60,6 +67,11 @@ async def _run_batch_core(
     supports async `arun`, including chains built from chat models created
     with `init_chat_model` from `langchain.chat_models`. The batch logic
     remains identical regardless of the underlying model provider.
+
+    Prompts are processed in batches of `batch_size`. Each batch is executed
+    concurrently using `asyncio.gather`. If `max_concurrency` is provided, an
+    `asyncio.Semaphore` limits the total number of prompts in flight across
+    all batches. After each batch, the `progress_callback` is invoked.
 
     Args:
         prompts: A list of prompt strings to process.
@@ -136,6 +148,53 @@ async def _run_batch_core(
     return results
 
 
+async def process_batch(
+    prompts: List[str],
+    llm_chain: LLMChain,
+    batch_size: int = 2,
+    max_concurrency: Optional[int] = None,
+    progress_callback: Optional[ProgressCallback] = None,
+) -> List[BatchResult]:
+    """Process a list of prompts concurrently using an LLMChain.
+
+    This public helper wraps `_run_batch_core` and returns the raw batch
+    results. Prompts are processed in batches of `batch_size`; each batch is
+    executed concurrently with `asyncio.gather`. The optional
+    `max_concurrency` parameter limits the total number of prompts in flight
+    across all batches using an `asyncio.Semaphore`. After each batch, the
+    `progress_callback` is invoked with the number of completed prompts and
+    the total number of prompts.
+
+    Args:
+        prompts: A list of prompt strings to process.
+        llm_chain: An LLMChain instance with async support.
+        batch_size: Maximum number of prompts to process concurrently per batch.
+            Must be a positive integer. If larger than the total number of prompts,
+            it is reduced to the total number and a warning is printed.
+        max_concurrency: Maximum number of prompts processed concurrently across
+            all batches. If None or non-positive, no limit is applied. Must be a
+            positive integer if provided.
+        progress_callback: An optional callback invoked after each batch with
+            the number of completed prompts and the total number of prompts.
+            If not provided, a default progress counter is used.
+
+    Returns:
+        A list of dictionaries, each containing the prompt, result or error,
+        and a success flag.
+
+    Raises:
+        ValueError: If `prompts` is None, `batch_size` is not a positive integer,
+            or `max_concurrency` is not a positive integer when provided.
+    """
+    return await _run_batch_core(
+        prompts,
+        llm_chain,
+        batch_size=batch_size,
+        max_concurrency=max_concurrency,
+        progress_callback=progress_callback,
+    )
+
+
 async def run_batch(
     prompts: List[str],
     llm_chain: LLMChain,
@@ -145,9 +204,11 @@ async def run_batch(
 ) -> str:
     """Process multiple prompts concurrently and return formatted results.
 
-    This helper wraps `_run_batch_core` and formats the resulting list of
-    result dictionaries into a single human-readable string. It processes
-    prompts in batches with configurable concurrency, and the output is
+    This helper wraps `process_batch` and formats the resulting list of
+    result dictionaries into a single human-readable string. Prompts are
+    processed in batches of `batch_size`; each batch runs concurrently via
+    `asyncio.gather`. The optional `max_concurrency` parameter limits the
+    total number of prompts in flight across all batches. The output is
     formatted with numbering and success/error indicators.
 
     Args:
@@ -165,7 +226,7 @@ async def run_batch(
         ValueError: If `prompts` is None, `batch_size` is not a positive integer,
             or `max_concurrency` is not a positive integer when provided.
     """
-    results = await _run_batch_core(
+    results = await process_batch(
         prompts,
         llm_chain,
         batch_size=batch_size,
@@ -183,9 +244,10 @@ async def batch_generate(
 ) -> List[str]:
     """Generate responses for a list of prompts using batch inference.
 
-    This convenience wrapper around `_run_batch_core` returns a flat list of
+    This convenience wrapper around `process_batch` returns a flat list of
     generated responses, one per prompt. If a prompt fails, the corresponding
-    entry contains the error message.
+    entry contains the error message. Prompts are processed in batches of
+    `batch_size`; each batch runs concurrently via `asyncio.gather`.
 
     Args:
         prompts: A list of prompt strings to process.
@@ -201,7 +263,7 @@ async def batch_generate(
     Raises:
         ValueError: If `prompts` is None or `batch_size` is not a positive integer.
     """
-    results = await _run_batch_core(
+    results = await process_batch(
         prompts,
         llm_chain,
         batch_size=batch_size,
