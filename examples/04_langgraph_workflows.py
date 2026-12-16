@@ -38,10 +38,15 @@ contains the word "complex", the answer is routed to a refine node for additiona
 processing; otherwise the workflow terminates. Centralizing the routing logic in
 one function makes the conditional transitions easier to inspect and modify.
 
-The ``create_graph()`` helper constructs the uncompiled state graph, and the
-``build_graph()`` function compiles it into a reusable graph object. The
-``WorkflowState`` TypedDict provides an explicit state schema that can be
-instantiated and tested independently.
+The graph construction is split into two layers. The ``_add_nodes_and_edges``
+helper takes an empty ``StateGraph`` instance and registers all nodes, the entry
+point, and all conditional and unconditional edges. The ``create_graph``
+function creates the ``StateGraph`` and delegates the configuration to this
+helper. This separation makes it easier to test the graph topology independently
+and to reuse the same node and edge setup with different graph instances. The
+``build_graph`` function compiles the graph produced by ``create_graph`` into a
+reusable object. The ``WorkflowState`` TypedDict provides an explicit state
+schema that can be instantiated and tested independently.
 
 State Flow Through Nodes
 ------------------------
@@ -175,6 +180,14 @@ def retrieve_node(state: WorkflowState) -> WorkflowStateUpdate:
     generate an answer; it only appends a step to the ``steps`` list. The state
     after this node contains the original query and a single step describing
     the retrieval action.
+
+    Args:
+        state: The current workflow state. The ``query`` field is used to
+            construct the step description.
+
+    Returns:
+        A ``WorkflowStateUpdate`` containing a single step that records the
+        retrieval action.
     """
     return make_state_update(f"Retrieved documents for: {state['query']}")
 
@@ -186,6 +199,14 @@ def generate_node(state: WorkflowState) -> WorkflowStateUpdate:
     summary). It uses the ``query`` to construct an ``answer`` and appends a step
     for generation. The state after this node contains the query, the generated
     answer, and the steps accumulated so far (retrieval + generation).
+
+    Args:
+        state: The current workflow state. The ``query`` field is used to
+            construct the answer.
+
+    Returns:
+        A ``WorkflowStateUpdate`` containing the generated answer and a step
+        describing the generation action.
     """
     return make_state_update(
         "Generated answer",
@@ -200,6 +221,14 @@ def summarize_node(state: WorkflowState) -> WorkflowStateUpdate:
     "summary". It produces a short ``answer`` and appends a step for summarization.
     The state after this node contains the query, the summary answer, and the
     retrieval + summarization steps. This is a terminal node.
+
+    Args:
+        state: The current workflow state. The ``query`` field is used to
+            construct the summary.
+
+    Returns:
+        A ``WorkflowStateUpdate`` containing the summary answer and a step
+        describing the summarization action.
     """
     return make_state_update(
         "Summarized query",
@@ -215,6 +244,14 @@ def refine_node(state: WorkflowState) -> WorkflowStateUpdate:
     and adds a refinement step. The final state contains the refined answer and
     all steps accumulated so far (retrieval, generation, refinement). This is a
     terminal node.
+
+    Args:
+        state: The current workflow state. The ``answer`` field is read and
+            modified; if it is not present, an empty string is used as the base.
+
+    Returns:
+        A ``WorkflowStateUpdate`` containing the refined answer and a step
+        describing the refinement action.
     """
     return make_state_update(
         "Refined answer",
@@ -233,6 +270,19 @@ def route_after_node(state: WorkflowState, node: str) -> str:
       otherwise route to "generate".
     - After "generate": if the query contains "complex", route to "refine";
       otherwise route to END.
+
+    Args:
+        state: The current workflow state. The ``query`` field is inspected for
+            routing decisions.
+        node: The name of the node that just executed. Must be either
+            "retrieve" or "generate".
+
+    Returns:
+        The name of the next node, or "end" to indicate the workflow should
+        terminate.
+
+    Raises:
+        ValueError: If ``node`` is not one of the supported routing points.
     """
     if node == "retrieve":
         if "summary" in state["query"].lower():
@@ -247,19 +297,28 @@ def route_after_node(state: WorkflowState, node: str) -> str:
     raise ValueError(f"Unknown node for routing: {node}")
 
 
-def create_graph() -> "StateGraph":
-    """Create the LangGraph state graph without compiling it.
+def _add_nodes_and_edges(graph: StateGraph) -> None:
+    """Register all nodes and edges on a state graph.
 
-    This helper constructs the ``StateGraph`` using the ``WorkflowState`` schema,
-    registers all nodes, sets the entry point, and configures the conditional
-    and unconditional edges. It returns the uncompiled graph, which can be
-    inspected, visualized, or compiled later with :meth:`compile`.
+    This helper encapsulates the complete graph topology for the workflow. It
+    adds the four processing nodes, sets the entry point to "retrieve", and
+    configures all conditional and unconditional edges. The graph is mutated in
+    place and no value is returned.
 
-    Returns:
-        An uncompiled ``StateGraph`` instance configured with all nodes and edges.
+    The edge configuration is as follows:
+
+    - From "retrieve", a conditional edge uses ``route_after_node`` with the
+      node argument fixed to "retrieve". The possible targets are "summarize"
+      and "generate".
+    - From "generate", a conditional edge uses ``route_after_node`` with the
+      node argument fixed to "generate". The possible targets are "refine" and
+      "end", where "end" is mapped to the ``END`` sentinel.
+    - Both "summarize" and "refine" have unconditional edges to ``END``.
+
+    Args:
+        graph: An empty ``StateGraph`` instance configured with the
+            ``WorkflowState`` schema. The graph is modified in place.
     """
-    graph = StateGraph(WorkflowState)
-
     graph.add_node("retrieve", retrieve_node)
     graph.add_node("generate", generate_node)
     graph.add_node("summarize", summarize_node)
@@ -290,6 +349,20 @@ def create_graph() -> "StateGraph":
     graph.add_edge("summarize", END)
     graph.add_edge("refine", END)
 
+
+def create_graph() -> "StateGraph":
+    """Create the LangGraph state graph without compiling it.
+
+    This helper constructs a new ``StateGraph`` using the ``WorkflowState``
+    schema and then delegates the node and edge configuration to
+    ``_add_nodes_and_edges``. The resulting uncompiled graph can be inspected,
+    visualized, or compiled later with :meth:`compile`.
+
+    Returns:
+        An uncompiled ``StateGraph`` instance configured with all nodes and edges.
+    """
+    graph = StateGraph(WorkflowState)
+    _add_nodes_and_edges(graph)
     return graph
 
 
