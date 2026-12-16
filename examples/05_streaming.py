@@ -5,6 +5,11 @@ This example shows how to stream tokens from a chat model using the
 them incrementally to stdout. This allows real-time display while still
 allowing the caller to collect the full response.
 
+The module also provides `stream_full_response`, which consumes the token
+stream and returns the complete response as a single string. This helper
+is useful when the caller only needs the final result and does not require
+custom per-token processing.
+
 The script requires an OpenAI API key, which can be provided via the
 `OPENAI_API_KEY` environment variable or entered interactively when the
 script is run. The model used is `gpt-4o-mini` with a temperature of 0.
@@ -13,6 +18,9 @@ Observing streamed tokens:
 - To display tokens in real time while still having access to the full
   response, iterate over the generator returned by `stream_tokens`.
   Each token is printed as it arrives and also yielded to the caller.
+- To collect the full response without manually joining tokens, call
+  `stream_full_response`. It internally uses `stream_tokens` and returns
+  the accumulated text.
 - The `stream_tokens` helper encapsulates the token iteration logic,
   hiding the chunk structure of the underlying streaming API. Callers
   only need to consume the yielded tokens, making it easy to build
@@ -21,8 +29,8 @@ Observing streamed tokens:
 Usage:
     Run the script directly to see a sample streaming response and the
     accumulated full response printed at the end. The `stream_tokens`
-    function can also be imported and used in other scripts for custom
-    streaming workflows.
+    and `stream_full_response` functions can also be imported and used
+    in other scripts for custom streaming workflows.
 """
 
 import os
@@ -88,12 +96,31 @@ def stream_tokens(model, messages: List[BaseMessage]) -> Iterator[str]:
             yield token
 
 
+def stream_full_response(model, messages: List[BaseMessage]) -> str:
+    """Stream a response and return the complete accumulated text.
+
+    This helper consumes the token generator produced by `stream_tokens`
+    and joins all yielded tokens into a single string. It is a convenience
+    wrapper for callers that need the full response rather than processing
+    tokens individually. The tokens are still printed in real time as they
+    are generated.
+
+    Args:
+        model: The chat model instance supporting streaming.
+        messages: A list of chat messages (e.g., SystemMessage, HumanMessage).
+
+    Returns:
+        The complete response text as a string.
+    """
+    return "".join(stream_tokens(model, messages))
+
+
 def main() -> None:
     """Run a sample streaming interaction and display the full response.
 
     This function constructs a simple conversation with a system prompt and
     a user request for a poem about streaming data. It streams the response
-    using `stream_tokens`, prints the accumulated full response, and
+    using `stream_full_response`, prints the accumulated full response, and
     serves as a demonstration of the streaming API.
     """
     messages = [
@@ -102,7 +129,7 @@ def main() -> None:
     ]
 
     print("Streaming response:\n")
-    full_response = "".join(stream_tokens(model, messages))
+    full_response = stream_full_response(model, messages)
     print(f"\nFull response: {full_response}")
 
 
