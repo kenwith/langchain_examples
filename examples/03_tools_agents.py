@@ -1,7 +1,7 @@
 """
 This module demonstrates how to create and run an agent using LangChain.
-It includes a run_agent helper function with type hints and an improved
-module docstring explaining the purpose and usage.
+It includes helper functions for constructing the agent (create_agent) and
+for running queries (run_agent), both with type hints and clear documentation.
 The agent is configured with a set of tools (search and calculator) and
 uses a ReAct-style prompt to reason and act. The example shows how to
 set up the agent, run it with a query, and handle the response.
@@ -35,7 +35,9 @@ def search_tool(query: str) -> str:
     Returns:
         A string containing the simulated search results.
     """
-    # In a real implementation, you would call a search API.
+    # In a real implementation, this would call a search API and process
+    # the response. The placeholder simply echoes the query to demonstrate
+    # the tool interface expected by the agent.
     return f"Search results for: {query}"
 
 
@@ -56,6 +58,9 @@ def custom_calculator(expression: str) -> str:
     Returns:
         The calculated result as a string.
     """
+    # The Calculator tool from langchain handles the parsing and evaluation.
+    # It returns a string representation of the result, which is the expected
+    # format for agent observations.
     calculator = Calculator()
     return calculator.run(expression)
 
@@ -148,6 +153,7 @@ def run_agent(query: str, model: Optional[str] = "text-davinci-003") -> str:
         ValueError: If the required provider credentials are missing.
         RuntimeError: If the agent execution fails for any other reason.
     """
+    # Agent construction is delegated to the create_agent helper.
     agent_executor = create_agent(model=model)
     try:
         response = agent_executor.invoke({"input": query})
