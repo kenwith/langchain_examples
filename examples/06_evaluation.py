@@ -2,7 +2,9 @@
 
 This module demonstrates how to use LangChain's built-in evaluators to assess
 the quality of a model's answer. The evaluation logic is wrapped in a helper
-function so it can be reused with different examples.
+function so it can be reused with different examples. An additional helper
+evaluates a list of examples, prints per-example results, and computes overall
+accuracy.
 """
 
 import os
@@ -42,6 +44,40 @@ def evaluate_answer(question: str, answer: str, reference_answer: str) -> dict:
     return result
 
 
+def evaluate_examples(examples: list[dict]) -> float:
+    """Evaluate a list of examples, print per-example results, and compute accuracy.
+
+    This helper iterates over the provided examples, calls `evaluate_answer` for
+    each, prints the question and the evaluation result, and then calculates the
+    accuracy based on the evaluation score (scores >= 0.5 are considered correct).
+
+    Args:
+        examples: A list of dictionaries, each containing 'question', 'answer',
+            and 'reference' keys.
+
+    Returns:
+        The overall accuracy as a float between 0 and 1.
+    """
+    correct = 0
+    for example in examples:
+        print(f"Question: {example['question']}")
+        result = evaluate_answer(
+            question=example["question"],
+            answer=example["answer"],
+            reference_answer=example["reference"],
+        )
+        print(result)
+
+        score = result.get("score")
+        if score is not None and score >= 0.5:
+            correct += 1
+        print()
+
+    accuracy = correct / len(examples) if examples else 0.0
+    print(f"Accuracy: {accuracy:.2%}")
+    return accuracy
+
+
 def main() -> None:
     """Run a sample evaluation and print the results."""
     examples = [
@@ -57,15 +93,7 @@ def main() -> None:
         },
     ]
 
-    for example in examples:
-        print(f"Question: {example['question']}")
-        result = evaluate_answer(
-            question=example["question"],
-            answer=example["answer"],
-            reference_answer=example["reference"],
-        )
-        print(result)
-        print()
+    evaluate_examples(examples)
 
 
 if __name__ == "__main__":
