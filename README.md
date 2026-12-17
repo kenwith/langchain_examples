@@ -68,7 +68,7 @@ Any example can be run with the following steps:
 For example:
 
 ```bash
-python examples/prompt_template.py
+python examples/01_prompt_template.py
 ```
 
 ## Examples by Category
@@ -79,59 +79,59 @@ The examples are grouped into five categories. Each category focuses on a specif
 
 These examples introduce core LangChain concepts, including prompt templates, output parsers, chains, chat models, memory, and asynchronous batch processing. They are ideal for newcomers and as a foundation for the advanced examples in other categories.
 
-- `prompt_template.py` — Demonstrates how to create and use a prompt template.
-- `simple_chain.py` — Shows how to build a basic LLMChain.
-- `output_parser.py` — Illustrates the use of structured output parsers.
-- `sequential_chain.py` — Combines multiple chains in sequence.
-- `chat_model.py` — Demonstrates direct use of a chat model with system and user messages.
-- `conversation_memory.py` — Adds conversational memory to a chain so it can recall prior messages.
-- `async_batch.py` — Demonstrates asynchronous batch processing of multiple prompts or model calls.
+- `01_prompt_template.py` — Demonstrates how to create and use a prompt template.
+- `02_simple_chain.py` — Shows how to build a basic LLMChain.
+- `03_output_parser.py` — Illustrates the use of structured output parsers.
+- `04_sequential_chain.py` — Combines multiple chains in sequence.
+- `05_chat_model.py` — Demonstrates direct use of a chat model with system and user messages.
+- `06_conversation_memory.py` — Adds conversational memory to a chain so it can recall prior messages.
+- `07_async_batch.py` — Demonstrates asynchronous batch processing of multiple prompts or model calls.
 
 ### RAG
 
 Retrieval-Augmented Generation (RAG) examples show how to combine document retrieval with language models to answer questions based on custom data. The examples cover vector stores, metadata filtering, hybrid search, multi-query expansion, and self-querying retrievers.
 
-- `rag_basic.py` — Implements a simple RAG pipeline with a vector store.
-- `rag_with_metadata.py` — Demonstrates filtering by metadata during retrieval.
-- `rag_hybrid_search.py` — Combines keyword and vector search for better results.
-- `rag_multi_query.py` — Generates multiple query variations and retrieves documents for each to improve coverage.
-- `rag_self_query.py` — Uses a self-querying retriever to infer metadata filters from natural language questions.
+- `08_rag_basic.py` — Implements a simple RAG pipeline with a vector store.
+- `09_rag_with_metadata.py` — Demonstrates filtering by metadata during retrieval.
+- `10_rag_hybrid_search.py` — Combines keyword and vector search for better results.
+- `11_rag_multi_query.py` — Generates multiple query variations and retrieves documents for each to improve coverage.
+- `12_rag_self_query.py` — Uses a self-querying retriever to infer metadata filters from natural language questions.
 
 ### Agents
 
-Agent examples demonstrate how to build autonomous agents that use tools to complete tasks. They cover ReAct reasoning, tool use, conversational memory, OpenAI tool calling, and structured output. Agent-based structured output is demonstrated in `agent_structured_output.py`, which shows how an agent can return schema-validated data for reliable programmatic consumption.
+Agent examples demonstrate how to build autonomous agents that use tools to complete tasks. They cover ReAct reasoning, tool use, conversational memory, OpenAI tool calling, and structured output. Agent-based structured output is demonstrated in `17_agent_structured_output.py`, which shows how an agent can return schema-validated data for reliable programmatic consumption.
 
-- `agent_with_tools.py` — Creates an agent that uses a search tool and a calculator.
-- `agent_with_memory.py` — Adds conversational memory to an agent.
-- `agent_react.py` — Implements the ReAct pattern for reasoning and acting.
-- `agent_openai_tools.py` — Builds an agent that uses OpenAI tool calling to select and invoke tools.
-- `agent_structured_output.py` — Shows how to produce structured, schema-validated output from an agent.
+- `13_agent_with_tools.py` — Creates an agent that uses a search tool and a calculator.
+- `14_agent_with_memory.py` — Adds conversational memory to an agent.
+- `15_agent_react.py` — Implements the ReAct pattern for reasoning and acting.
+- `16_agent_openai_tools.py` — Builds an agent that uses OpenAI tool calling to select and invoke tools.
+- `17_agent_structured_output.py` — Shows how to produce structured, schema-validated output from an agent.
 
 ### LangGraph
 
 LangGraph examples explore graph-based workflows for building stateful, multi-step applications. They cover state graphs, conditional transitions, agent loops, tool nodes, and persistent memory.
 
-- `graph_basic.py` — Builds a simple state graph with two nodes.
-- `graph_with_conditional_edges.py` — Uses conditional transitions based on state.
-- `graph_agent.py` — Combines LangGraph with an agent loop.
-- `graph_with_tools.py` — Adds a tool-calling node to a graph workflow.
-- `graph_with_memory.py` — Persists graph state across executions using memory.
+- `18_graph_basic.py` — Builds a simple state graph with two nodes.
+- `19_graph_with_conditional_edges.py` — Uses conditional transitions based on state.
+- `20_graph_agent.py` — Combines LangGraph with an agent loop.
+- `21_graph_with_tools.py` — Adds a tool-calling node to a graph workflow.
+- `22_graph_with_memory.py` — Persists graph state across executions using memory.
 
 ### Ollama
 
 These examples focus on using local models via Ollama, enabling offline or privacy-sensitive applications. They cover chat completions, embeddings, RAG, tool calling, structured output, caching, asynchronous embeddings, asynchronous query rewriting, asynchronous HyDE, and asynchronous contextual compression.
 
-- `ollama_chat.py` — Uses a local model for chat completions.
-- `ollama_embeddings.py` — Generates embeddings with a local model.
-- `ollama_rag.py` — Combines Ollama with a vector store for RAG.
-- `ollama_tools.py` — Uses a local Ollama model with tool calling.
-- `ollama_structured_output.py` — Generates structured output with a local model.
-- `ollama_llm_caching.py` — Demonstrates caching of LLM responses to reduce repeated calls.
-- `async_ollama_embeddings.py` — Generates embeddings asynchronously with a local Ollama model.
-- `async_ollama_query_rewriting.py` — Rewrites queries asynchronously with a local Ollama model.
-- `async_ollama_hyde.py` — Generates hypothetical document embeddings asynchronously with a local Ollama model to improve retrieval.
-- `async_ollama_contextual_compression.py` — Compresses retrieved documents asynchronously with a local Ollama model to focus on relevant content.
-- `async_ollama_llm_caching.py` — Demonstrates asynchronous caching of LLM responses with a local Ollama model.
+- `23_ollama_chat.py` — Uses a local model for chat completions.
+- `24_ollama_embeddings.py` — Generates embeddings with a local model.
+- `25_ollama_rag.py` — Combines Ollama with a vector store for RAG.
+- `26_ollama_tools.py` — Uses a local Ollama model with tool calling.
+- `27_ollama_structured_output.py` — Generates structured output with a local model.
+- `28_ollama_llm_caching.py` — Demonstrates caching of LLM responses to reduce repeated calls.
+- `29_async_ollama_embeddings.py` — Generates embeddings asynchronously with a local Ollama model.
+- `30_async_ollama_query_rewriting.py` — Rewrites queries asynchronously with a local Ollama model.
+- `31_async_ollama_hyde.py` — Generates hypothetical document embeddings asynchronously with a local Ollama model to improve retrieval.
+- `32_async_ollama_contextual_compression.py` — Compresses retrieved documents asynchronously with a local Ollama model to focus on relevant content.
+- `33_async_ollama_llm_caching.py` — Demonstrates asynchronous caching of LLM responses with a local Ollama model.
 
 ## Example Index
 
@@ -139,39 +139,39 @@ The following table lists every script in `examples/` with a short description. 
 
 | Script | Category | Description |
 | --- | --- | --- |
-| `prompt_template.py` | Basic | Demonstrates how to create and use a prompt template. |
-| `simple_chain.py` | Basic | Shows how to build a basic LLMChain. |
-| `output_parser.py` | Basic | Illustrates the use of structured output parsers. |
-| `sequential_chain.py` | Basic | Combines multiple chains in sequence. |
-| `chat_model.py` | Basic | Demonstrates direct use of a chat model with system and user messages. |
-| `conversation_memory.py` | Basic | Adds conversational memory to a chain so it can recall prior messages. |
-| `async_batch.py` | Basic | Demonstrates asynchronous batch processing of multiple prompts or model calls. |
-| `rag_basic.py` | RAG | Implements a simple RAG pipeline with a vector store. |
-| `rag_with_metadata.py` | RAG | Demonstrates filtering by metadata during retrieval. |
-| `rag_hybrid_search.py` | RAG | Combines keyword and vector search for better results. |
-| `rag_multi_query.py` | RAG | Generates multiple query variations and retrieves documents for each to improve coverage. |
-| `rag_self_query.py` | RAG | Uses a self-querying retriever to infer metadata filters from natural language questions. |
-| `agent_with_tools.py` | Agents | Creates an agent that uses a search tool and a calculator. |
-| `agent_with_memory.py` | Agents | Adds conversational memory to an agent. |
-| `agent_react.py` | Agents | Implements the ReAct pattern for reasoning and acting. |
-| `agent_openai_tools.py` | Agents | Builds an agent that uses OpenAI tool calling to select and invoke tools. |
-| `agent_structured_output.py` | Agents | Shows how to produce structured, schema-validated output from an agent. |
-| `graph_basic.py` | LangGraph | Builds a simple state graph with two nodes. |
-| `graph_with_conditional_edges.py` | LangGraph | Uses conditional transitions based on state. |
-| `graph_agent.py` | LangGraph | Combines LangGraph with an agent loop. |
-| `graph_with_tools.py` | LangGraph | Adds a tool-calling node to a graph workflow. |
-| `graph_with_memory.py` | LangGraph | Persists graph state across executions using memory. |
-| `ollama_chat.py` | Ollama | Uses a local model for chat completions. |
-| `ollama_embeddings.py` | Ollama | Generates embeddings with a local model. |
-| `ollama_rag.py` | Ollama | Combines Ollama with a vector store for RAG. |
-| `ollama_tools.py` | Ollama | Uses a local Ollama model with tool calling. |
-| `ollama_structured_output.py` | Ollama | Generates structured output with a local model. |
-| `ollama_llm_caching.py` | Ollama | Demonstrates caching of LLM responses to reduce repeated calls. |
-| `async_ollama_embeddings.py` | Ollama | Generates embeddings asynchronously with a local Ollama model. |
-| `async_ollama_query_rewriting.py` | Ollama | Rewrites queries asynchronously with a local Ollama model. |
-| `async_ollama_hyde.py` | Ollama | Generates hypothetical document embeddings asynchronously with a local Ollama model to improve retrieval. |
-| `async_ollama_contextual_compression.py` | Ollama | Compresses retrieved documents asynchronously with a local Ollama model to focus on relevant content. |
-| `async_ollama_llm_caching.py` | Ollama | Demonstrates asynchronous caching of LLM responses with a local Ollama model. |
+| `01_prompt_template.py` | Basic | Demonstrates how to create and use a prompt template. |
+| `02_simple_chain.py` | Basic | Shows how to build a basic LLMChain. |
+| `03_output_parser.py` | Basic | Illustrates the use of structured output parsers. |
+| `04_sequential_chain.py` | Basic | Combines multiple chains in sequence. |
+| `05_chat_model.py` | Basic | Demonstrates direct use of a chat model with system and user messages. |
+| `06_conversation_memory.py` | Basic | Adds conversational memory to a chain so it can recall prior messages. |
+| `07_async_batch.py` | Basic | Demonstrates asynchronous batch processing of multiple prompts or model calls. |
+| `08_rag_basic.py` | RAG | Implements a simple RAG pipeline with a vector store. |
+| `09_rag_with_metadata.py` | RAG | Demonstrates filtering by metadata during retrieval. |
+| `10_rag_hybrid_search.py` | RAG | Combines keyword and vector search for better results. |
+| `11_rag_multi_query.py` | RAG | Generates multiple query variations and retrieves documents for each to improve coverage. |
+| `12_rag_self_query.py` | RAG | Uses a self-querying retriever to infer metadata filters from natural language questions. |
+| `13_agent_with_tools.py` | Agents | Creates an agent that uses a search tool and a calculator. |
+| `14_agent_with_memory.py` | Agents | Adds conversational memory to an agent. |
+| `15_agent_react.py` | Agents | Implements the ReAct pattern for reasoning and acting. |
+| `16_agent_openai_tools.py` | Agents | Builds an agent that uses OpenAI tool calling to select and invoke tools. |
+| `17_agent_structured_output.py` | Agents | Shows how to produce structured, schema-validated output from an agent. |
+| `18_graph_basic.py` | LangGraph | Builds a simple state graph with two nodes. |
+| `19_graph_with_conditional_edges.py` | LangGraph | Uses conditional transitions based on state. |
+| `20_graph_agent.py` | LangGraph | Combines LangGraph with an agent loop. |
+| `21_graph_with_tools.py` | LangGraph | Adds a tool-calling node to a graph workflow. |
+| `22_graph_with_memory.py` | LangGraph | Persists graph state across executions using memory. |
+| `23_ollama_chat.py` | Ollama | Uses a local model for chat completions. |
+| `24_ollama_embeddings.py` | Ollama | Generates embeddings with a local model. |
+| `25_ollama_rag.py` | Ollama | Combines Ollama with a vector store for RAG. |
+| `26_ollama_tools.py` | Ollama | Uses a local Ollama model with tool calling. |
+| `27_ollama_structured_output.py` | Ollama | Generates structured output with a local model. |
+| `28_ollama_llm_caching.py` | Ollama | Demonstrates caching of LLM responses to reduce repeated calls. |
+| `29_async_ollama_embeddings.py` | Ollama | Generates embeddings asynchronously with a local Ollama model. |
+| `30_async_ollama_query_rewriting.py` | Ollama | Rewrites queries asynchronously with a local Ollama model. |
+| `31_async_ollama_hyde.py` | Ollama | Generates hypothetical document embeddings asynchronously with a local Ollama model to improve retrieval. |
+| `32_async_ollama_contextual_compression.py` | Ollama | Compresses retrieved documents asynchronously with a local Ollama model to focus on relevant content. |
+| `33_async_ollama_llm_caching.py` | Ollama | Demonstrates asynchronous caching of LLM responses with a local Ollama model. |
 
 ## Running Examples
 
@@ -186,7 +186,7 @@ python examples/<script_name>.py
 For example:
 
 ```bash
-python examples/ollama_chat.py
+python examples/23_ollama_chat.py
 ```
 
 ## Testing
