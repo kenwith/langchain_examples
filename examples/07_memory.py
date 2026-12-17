@@ -1,11 +1,17 @@
 """Example demonstrating memory in LangChain.
 
 This module shows how to use different memory types in LangChain
-conversations. It includes a helper function to create memory objects
-and a function to run a simple conversation with a given memory type.
+conversations. It includes helper functions to create memory objects
+and trim conversation history, along with a function to run a simple
+conversation with a given memory type.
+
+Memory in LangChain is held in-memory for the lifetime of the
+conversation object. It is not automatically persisted to disk or a
+database; applications that need durable memory must save and restore
+the conversation history themselves.
 """
 
-from typing import Any, Optional
+from typing import Any
 
 from langchain.chains import ConversationChain
 from langchain.llms import OpenAI
@@ -52,6 +58,38 @@ def create_memory(
         raise ValueError(f"Unknown memory type: {memory_type}")
 
 
+def trim_conversation_history(memory: Any, max_messages: int = 10) -> None:
+    """Trim the raw message history stored in a memory object.
+
+    This helper removes the oldest messages from the memory's chat
+    history, keeping only the most recent ``max_messages`` messages.
+    It is useful for bounding the context window when a conversation
+    grows long and the memory type does not already enforce a limit.
+
+    Note that this trims the raw message list only. For summary-based
+    memory, the generated summary is not recomputed or cleared.
+
+    Args:
+        memory: A memory object created by ``create_memory``.
+        max_messages: Maximum number of messages to retain. Must be
+            greater than zero.
+
+    Raises:
+        ValueError: If the memory object does not expose a chat history
+            or if ``max_messages`` is not positive.
+    """
+    if max_messages <= 0:
+        raise ValueError("max_messages must be greater than zero.")
+
+    chat_memory = getattr(memory, "chat_memory", None)
+    if chat_memory is None or not hasattr(chat_memory, "messages"):
+        raise ValueError("Memory type does not support trimming.")
+
+    messages = chat_memory.messages
+    if len(messages) > max_messages:
+        chat_memory.messages = messages[-max_messages:]
+
+
 def run_conversation(memory: Any) -> None:
     """Run a simple two-turn conversation using the given memory.
 
@@ -75,11 +113,12 @@ def run_conversation(memory: Any) -> None:
 
 
 def main() -> None:
-    """Demonstrate different memory types.
+    """Demonstrate different memory types and trimming.
 
     This function creates and runs conversations with buffer, summary,
     and window memory types, showing how each handles conversation
-    history differently.
+    history differently. It also demonstrates trimming a buffer memory
+    after a conversation has been recorded.
     """
     print("=== Conversation Buffer Memory ===")
     buffer_memory = create_memory("buffer")
@@ -92,6 +131,10 @@ def main() -> None:
     print("\n=== Conversation Buffer Window Memory (k=2) ===")
     window_memory = create_memory("window", k=2)
     run_conversation(window_memory)
+
+    print("\n=== Trimming Conversation History ===")
+    trim_conversation_history(buffer_memory, max_messages=2)
+    print("Trimmed buffer memory to the last 2 messages.")
 
 
 if __name__ == "__main__":
