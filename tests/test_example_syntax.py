@@ -116,13 +116,18 @@ EXAMPLE_FILES = _discover_example_files()
 
 @pytest.mark.parametrize("file_path", EXAMPLE_FILES, ids=lambda p: str(p.relative_to(EXAMPLES_DIR)))
 def test_example_syntax(file_path):
-    """Check that each example file is syntactically valid."""
+    """Check that each example file is syntactically valid and imports cleanly."""
     for source in _iter_python_sources(file_path):
         try:
             ast.parse(source)
             compile(source, str(file_path), "exec")
         except SyntaxError as e:
             pytest.fail(f"Syntax error in {file_path}: {e}")
+    if not _is_notebook(file_path):
+        try:
+            _import_example(file_path)
+        except Exception as e:
+            pytest.fail(f"Failed to import {file_path}: {e}")
 
 
 @pytest.mark.parametrize("file_path", EXAMPLE_FILES, ids=lambda p: str(p.relative_to(EXAMPLES_DIR)))
@@ -135,17 +140,6 @@ def test_example_module_docstring(file_path):
     docstring = ast.get_docstring(tree)
     if not docstring:
         pytest.fail(f"Missing module docstring in {file_path}")
-
-
-@pytest.mark.parametrize("file_path", EXAMPLE_FILES, ids=lambda p: str(p.relative_to(EXAMPLES_DIR)))
-def test_example_import(file_path):
-    """Check that each Python example file imports without runtime errors."""
-    if _is_notebook(file_path):
-        pytest.skip("Notebooks are not imported directly")
-    try:
-        _import_example(file_path)
-    except Exception as e:
-        pytest.fail(f"Failed to import {file_path}: {e}")
 
 
 def test_no_hardcoded_credentials():
