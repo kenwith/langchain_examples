@@ -27,6 +27,12 @@ uniform way, covering both success and error cases, and helper functions
 `print_batch_results` and `display_batch_results` for clean, human-readable
 output.
 
+A generic chunked processing helper, `process_in_chunks`, is also provided.
+It processes any list of items in chunks using an async callable, with
+configurable chunk size, concurrency limit, and progress callback. This
+helper is used internally by `_run_batch_core` and can be reused for other
+batch processing tasks.
+
 Usage notes:
 - `_run_batch_core` is the core async batch processor. It accepts any `LLMChain`
   with async `arun` support and returns a list of result dictionaries.
@@ -37,13 +43,15 @@ Usage notes:
 - `batch_generate` wraps `process_batch` and returns a flat list of strings.
 - `batch_prompt` further simplifies setup by accepting an `LLM` and a
   `PromptTemplate` directly, constructing an `LLMChain` internally.
+- `process_in_chunks` is a generic chunked processing helper for any async
+  function.
 - Formatting helpers (`format_batch_results`, `print_batch_results`,
   `display_batch_results`) are provided for consistent output.
 - The `main` function demonstrates a typical usage pattern.
 """
 
 import asyncio
-from typing import Any, Callable, Dict, List, Optional, Union
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Union
 
 from langchain.chains import LLMChain
 from langchain.llms import OpenAI
@@ -52,6 +60,92 @@ from langchain.prompts import PromptTemplate
 
 BatchResult = Dict[str, Union[str, bool]]
 ProgressCallback = Callable[[int, int], None]
+
+
+async def process_in_chunks(
+    items: List[Any],
+    chunk_size: int,
+    process_func: Callable[[Any], Awaitable[Any]],
+    max_concurrency: Optional[int] = None,
+    progress_callback: Optional[ProgressCallback] = None,
+) -> List[Any]:
+    """Process a list of items in chunks using an async function.
+
+    This generic helper processes items in chunks of `chunk_size`, running
+    each chunk concurrently with `asyncio.gather`. An optional semaphore
+    (`max_concurrency`) limits the total number of items in flight across all
+    chunks. The `progress_callback` is invoked after each chunk with the
+    number of completed items and the total number of items.
+
+    Args:
+        items: A list of items to process.
+        chunk_size: Maximum number of items to process concurrently per chunk.
+            Must be a positive integer. If larger than the total number of items,
+            it is reduced to the total number and a warning is printed.
+        process_func: An async callable that takes a single item and returns a
+            result. The result can be any type.
+        max_concurrency: Maximum number of items processed concurrently across
+            all chunks. If None or non-positive, no limit is applied. Must be a
+            positive integer if provided.
+        progress_callback: An optional callback invoked after each chunk with
+            the number of completed items and the total number of items.
+            If not provided, a default progress counter is used.
+
+    Returns:
+        A list of results, one per item, in the same order as the input.
+
+    Raises:
+        ValueError: If `items` is None, `chunk_size` is not a positive integer,
+            or `max_concurrency` is not a positive integer when provided.
+    """
+    if items is None:
+        raise ValueError("items cannot be None")
+
+    if not isinstance(chunk_size, int) or isinstance(chunk_size, bool) or chunk_size <= 0:
+        raise ValueError("chunk_size must be a positive integer")
+
+    if max_concurrency is not None:
+        if not isinstance(max_concurrency, int) or isinstance(max_concurrency, bool) or max_concurrency <= 0:
+            raise ValueError("max_concurrency must be a positive integer when provided")
+
+    total = len(items)
+    if total == 0:
+        return []
+
+    # Validate chunk size against total items
+    effective_chunk_size = chunk_size
+    if chunk_size > total:
+        print(f"Warning: chunk_size ({chunk_size}) exceeds total items ({total}); using {total} instead.")
+        effective_chunk_size = total
+
+    print(f"Processing {total} items with chunk size {effective_chunk_size}.")
+
+    # Create a semaphore to limit overall concurrency
+    if max_concurrency is not None and max_concurrency > 0:
+        semaphore = asyncio.Semaphore(max_concurrency)
+    else:
+        semaphore = None
+
+    # Use a default progress counter if none is provided
+    if progress_callback is None:
+        progress_callback = show_progress
+
+    async def process_item(item: Any) -> Any:
+        if semaphore is not None:
+            async with semaphore:
+                return await process_func(item)
+        else:
+            return await process_func(item)
+
+    results: List[Any] = []
+    for start in range(0, total, effective_chunk_size):
+        chunk = items[start:start + effective_chunk_size]
+        chunk_results = await asyncio.gather(*(process_item(item) for item in chunk))
+        results.extend(chunk_results)
+        progress_callback(len(results), total)
+
+    print(f"Completed {total} items.")
+    return results
 
 
 async def _run_batch_core(
@@ -72,6 +166,9 @@ async def _run_batch_core(
     concurrently using `asyncio.gather`. If `max_concurrency` is provided, an
     `asyncio.Semaphore` limits the total number of prompts in flight across
     all batches. After each batch, the `progress_callback` is invoked.
+
+    This function delegates to `process_in_chunks` with a prompt-specific
+    processing function that catches exceptions and returns result dictionaries.
 
     Args:
         prompts: A list of prompt strings to process.
@@ -104,48 +201,20 @@ async def _run_batch_core(
         if not isinstance(max_concurrency, int) or isinstance(max_concurrency, bool) or max_concurrency <= 0:
             raise ValueError("max_concurrency must be a positive integer when provided")
 
-    total = len(prompts)
-    if total == 0:
-        return []
-
-    # Validate batch size against total prompts
-    effective_batch_size = batch_size
-    if batch_size > total:
-        print(f"Warning: batch_size ({batch_size}) exceeds total prompts ({total}); using {total} instead.")
-        effective_batch_size = total
-
-    print(f"Processing {total} prompts with batch size {effective_batch_size}.")
-
-    # Create a semaphore to limit overall concurrency
-    if max_concurrency is not None and max_concurrency > 0:
-        semaphore = asyncio.Semaphore(max_concurrency)
-    else:
-        semaphore = None
-
-    # Use a default progress counter if none is provided
-    if progress_callback is None:
-        progress_callback = show_progress
-
     async def process_prompt(prompt: str) -> BatchResult:
         try:
-            if semaphore is not None:
-                async with semaphore:
-                    result = await llm_chain.arun(prompt)
-            else:
-                result = await llm_chain.arun(prompt)
+            result = await llm_chain.arun(prompt)
             return {"prompt": prompt, "result": result, "success": True}
         except Exception as e:
             return {"prompt": prompt, "error": str(e), "success": False}
 
-    results: List[BatchResult] = []
-    for start in range(0, total, effective_batch_size):
-        batch = prompts[start:start + effective_batch_size]
-        batch_results = await asyncio.gather(*(process_prompt(p) for p in batch))
-        results.extend(batch_results)
-        progress_callback(len(results), total)
-
-    print(f"Completed {total} prompts.")
-    return results
+    return await process_in_chunks(
+        prompts,
+        batch_size,
+        process_prompt,
+        max_concurrency=max_concurrency,
+        progress_callback=progress_callback,
+    )
 
 
 async def process_batch(
