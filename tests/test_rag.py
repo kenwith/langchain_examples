@@ -52,3 +52,27 @@ def test_format_docs_joins_and_handles_empty_list():
     ]
     assert rag_example.format_docs(docs) == "First paragraph.\n\nSecond paragraph."
     assert rag_example.format_docs([]) == ""
+
+
+def test_load_documents_mocks_webbaseloader_and_returns_documents(monkeypatch):
+    """load_documents should use WebBaseLoader and return the loaded documents."""
+    rag_example = _load_rag_example()
+    expected_docs = [
+        Document(page_content="Example content", metadata={"source": "https://example.com"})
+    ]
+    captured_kwargs = {}
+
+    class FakeWebBaseLoader:
+        def __init__(self, *args, **kwargs):
+            captured_kwargs["args"] = args
+            captured_kwargs["kwargs"] = kwargs
+
+        def load(self):
+            return expected_docs
+
+    monkeypatch.setattr(rag_example, "WebBaseLoader", FakeWebBaseLoader)
+
+    docs = rag_example.load_documents()
+
+    assert docs == expected_docs
+    assert captured_kwargs
