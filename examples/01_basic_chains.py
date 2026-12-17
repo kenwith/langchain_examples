@@ -4,7 +4,7 @@ Basic Chains Example
 ====================
 
 This module demonstrates how to create and run simple chains using LangChain.
-It includes a `build_chain` helper function that encapsulates the chain setup,
+It includes a `create_chain` helper function that encapsulates the chain setup,
 a `format_result` helper for displaying chain outputs, and a comprehensive
 docstring explaining how to configure the language model provider (e.g.,
 OpenAI, Anthropic, or local models) via environment variables or direct
@@ -29,13 +29,18 @@ The language model provider can be configured in several ways:
 - **Local or other providers**: Use `HuggingFaceHub`, `Ollama`, or other
   LangChain integrations. Set the appropriate environment variables, such as
   `HUGGINGFACEHUB_API_TOKEN`, and specify the provider and model.
-- **Direct instantiation**: Pass a custom `llm` instance to `build_chain`.
+- **Direct instantiation**: Pass a custom `llm` instance to `create_chain`.
   This takes precedence over environment-based configuration.
 
 The `init_chat_model` function is used to create a model instance based on
 the `model` and `model_provider` arguments. If no provider is specified, the
 provider is inferred from the model name. The `temperature` is set to `0.7`
 by default.
+
+This example is provider-agnostic: no provider-specific code is hardcoded.
+The model and provider are selected through arguments or environment
+variables, allowing the same chain to run with different backends without
+modifying the chain construction logic.
 
 Dependencies
 ------------
@@ -59,14 +64,14 @@ from langchain.chat_models import init_chat_model
 from langchain.prompts import PromptTemplate
 
 
-def build_chain(
+def create_chain(
     llm: Optional[Any] = None,
     model: Optional[str] = None,
     model_provider: Optional[str] = None,
     template: Optional[str] = None,
 ) -> LLMChain:
     """
-    Build a simple LLMChain.
+    Create a simple LLMChain.
 
     This function constructs a chain that combines a prompt template with a
     language model. The chain accepts a user query as input and returns the
@@ -87,7 +92,7 @@ def build_chain(
         LLMChain: A configured chain ready to be run.
 
     Example:
-        chain = build_chain()
+        chain = create_chain()
         response = chain.run(user_query="What is the capital of France?")
     """
     if llm is None:
@@ -157,10 +162,10 @@ def main() -> None:
     """
     Run a basic chain with a sample question.
 
-    This function builds a chain using `build_chain`, runs it with a fixed
+    This function builds a chain using `create_chain`, runs it with a fixed
     question, and prints the formatted response using `format_result`.
     """
-    chain = build_chain()
+    chain = create_chain()
     user_query = "What is the capital of France?"
     response = chain.run(user_query=user_query)
     print(format_result(response))
