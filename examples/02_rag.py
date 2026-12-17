@@ -6,9 +6,11 @@ This module demonstrates a basic RAG pipeline:
 3. Create embeddings and store them in a vector store.
 4. Retrieve relevant chunks for a query.
 5. Generate an answer using an LLM.
+6. Format and display the retrieved source documents.
 
-The code is structured with a reusable document loading helper and clear error
-messages for missing environment variables.
+The code is structured with reusable helpers for loading documents and
+formatting retrieved documents, along with clear error messages for missing
+environment variables.
 """
 
 import os
@@ -56,6 +58,21 @@ def load_documents(data_dir: str) -> list:
     return documents
 
 
+def format_retrieved_documents(documents: list) -> str:
+    """Format retrieved documents for display.
+
+    Args:
+        documents: A list of Document objects with page_content.
+
+    Returns:
+        A single string with each document numbered and separated by a divider.
+    """
+    formatted_parts = []
+    for index, document in enumerate(documents, start=1):
+        formatted_parts.append(f"Document {index}:\n{document.page_content}")
+    return "\n\n---\n\n".join(formatted_parts)
+
+
 def main() -> None:
     """Run the RAG example."""
     # Check required environment variables upfront for clear errors.
@@ -88,12 +105,17 @@ def main() -> None:
     qa_chain = RetrievalQA.from_chain_type(
         llm=llm,
         retriever=vectorstore.as_retriever(),
+        return_source_documents=True,
     )
 
     # 5. Ask a question
     print(f"Query: {query}")
     response = qa_chain.invoke({"query": query})
     print(f"Answer: {response['result']}")
+
+    # 6. Format and display the retrieved source documents
+    print("Retrieved documents:")
+    print(format_retrieved_documents(response["source_documents"]))
 
 
 if __name__ == "__main__":
