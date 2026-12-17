@@ -10,7 +10,7 @@ The script prompts a chat model to generate a joke about a given topic, then val
 Output parsing steps:
 1. The model returns a dictionary matching the TypedDict schema.
 2. ``parse_structured_response`` validates the dictionary against ``JokeValidator``.
-3. If validation fails, ``generate_joke`` retries the model call until a valid response is produced or the retry limit is reached.
+3. If validation fails, ``retry_on_validation_error`` retries the model call until a valid response is produced or the retry limit is reached.
 """
 from typing import Annotated, Literal, TypedDict
 import json
@@ -112,6 +112,37 @@ def parse_structured_response(response: dict | str) -> dict:
     return validated.model_dump()
 
 
+def retry_on_validation_error(producer, validator, max_retries: int = 3, delay: float = 1.0) -> dict:
+    """Call a producer and validate its output, retrying on schema validation failure.
+
+    The helper invokes the ``producer`` callable, passes its result to the
+    ``validator`` callable, and returns the validated output. If the validator
+    raises a :class:`ValidationError`, the producer is called again after a short
+    delay, up to ``max_retries`` attempts.
+
+    Args:
+        producer: A zero-argument callable that returns raw model output.
+        validator: A callable that validates the output and returns a dict.
+        max_retries: Maximum number of attempts before raising.
+        delay: Seconds to wait between retries.
+
+    Returns:
+        The validated output dictionary.
+
+    Raises:
+        ValidationError: If the output remains invalid after all retries.
+    """
+    for attempt in range(max_retries):
+        try:
+            return validator(producer())
+        except ValidationError as e:
+            if attempt == max_retries - 1:
+                raise
+            print(f"Validation error on attempt {attempt + 1}: {e}. Retrying...")
+            time.sleep(delay)
+    raise RuntimeError("Unexpected retry loop exit")
+
+
 def generate_joke(chain, topic: str, max_retries: int = 3) -> dict:
     """Invoke the chain and validate the response, retrying on malformed output.
 
@@ -126,16 +157,11 @@ def generate_joke(chain, topic: str, max_retries: int = 3) -> dict:
     Raises:
         ValidationError: If the response remains invalid after all retries.
     """
-    for attempt in range(max_retries):
-        try:
-            result = chain.invoke({"topic": topic})
-            return parse_structured_response(result)
-        except ValidationError as e:
-            if attempt == max_retries - 1:
-                raise
-            print(f"Validation error on attempt {attempt + 1}: {e}. Retrying...")
-            time.sleep(1)
-    raise RuntimeError("Unexpected retry loop exit")
+    return retry_on_validation_error(
+        lambda: chain.invoke({"topic": topic}),
+        parse_structured_response,
+        max_retries=max_retries,
+    )
 
 
 def main() -> None:
@@ -147,7 +173,7 @@ def main() -> None:
         ]
     )
     # The TypedDict defines the JSON schema for the LLM response.
-    # The generate_joke helper validates the returned dictionary and retries on failure.
+    # The retry_on_validation_error helper validates the returned dictionary and retries on failure.
     chain = prompt | llm.with_structured_output(Joke)
     try:
         parsed_result = generate_joke(chain, "programmers")
