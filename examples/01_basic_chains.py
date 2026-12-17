@@ -12,20 +12,30 @@ instantiation.
 
 Chain Flow
 ----------
-A question is passed to the chain. The prompt template formats the question
+A user query is passed to the chain. The prompt template formats the query
 into a full prompt, the language model generates a response, and the chain
 returns the raw response. The `format_result` helper can then be used to
 clean up and present the response.
 
 Provider Configuration
 ----------------------
-- Set `OPENAI_API_KEY` for OpenAI models (default).
-- Set `ANTHROPIC_API_KEY` for Anthropic models.
-- For local models, use `HuggingFaceHub` or other integrations.
-- Alternatively, pass a custom `llm` instance to `build_chain`.
-- The `init_chat_model` function is used to create a model instance based on
-  the `model` and `model_provider` arguments. If no provider is specified,
-  the provider is inferred from the model name.
+The language model provider can be configured in several ways:
+
+- **OpenAI (default)**: Set the `OPENAI_API_KEY` environment variable. The
+  default model is `gpt-4o`, and the model name can be overridden with the
+  `OPENAI_MODEL` environment variable.
+- **Anthropic**: Set the `ANTHROPIC_API_KEY` environment variable and pass
+  `model_provider="anthropic"` or use a model name such as `claude-3-5-sonnet-20240620`.
+- **Local or other providers**: Use `HuggingFaceHub`, `Ollama`, or other
+  LangChain integrations. Set the appropriate environment variables, such as
+  `HUGGINGFACEHUB_API_TOKEN`, and specify the provider and model.
+- **Direct instantiation**: Pass a custom `llm` instance to `build_chain`.
+  This takes precedence over environment-based configuration.
+
+The `init_chat_model` function is used to create a model instance based on
+the `model` and `model_provider` arguments. If no provider is specified, the
+provider is inferred from the model name. The `temperature` is set to `0.7`
+by default.
 
 Dependencies
 ------------
@@ -59,7 +69,7 @@ def build_chain(
     Build a simple LLMChain.
 
     This function constructs a chain that combines a prompt template with a
-    language model. The chain accepts a question as input and returns the
+    language model. The chain accepts a user query as input and returns the
     model's response.
 
     Args:
@@ -78,7 +88,7 @@ def build_chain(
 
     Example:
         chain = build_chain()
-        response = chain.run("What is the capital of France?")
+        response = chain.run(user_query="What is the capital of France?")
     """
     if llm is None:
         model = model or os.getenv("OPENAI_MODEL", "gpt-4o")
@@ -89,11 +99,11 @@ def build_chain(
         )
 
     if template is None:
-        template = """Question: {question}
+        template = """Question: {user_query}
 
 Answer: Let's think step by step."""
 
-    prompt = PromptTemplate(template=template, input_variables=["question"])
+    prompt = PromptTemplate(template=template, input_variables=["user_query"])
     return LLMChain(llm=llm, prompt=prompt)
 
 
@@ -151,8 +161,8 @@ def main() -> None:
     question, and prints the formatted response using `format_result`.
     """
     chain = build_chain()
-    question = "What is the capital of France?"
-    response = chain.run(question)
+    user_query = "What is the capital of France?"
+    response = chain.run(user_query=user_query)
     print(format_result(response))
 
 
