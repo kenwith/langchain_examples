@@ -1,5 +1,10 @@
 """
 LangGraph Workflows Example: State Routing and Schema Clarification
+
+This example demonstrates the conditional edge pattern in LangGraph:
+a node returns a routing decision based on the current state, and the
+graph dispatches to one of several downstream nodes. Two conditional
+edges are shown: one for input validation and one for classification.
 """
 
 from typing import TypedDict, Literal
@@ -13,11 +18,13 @@ class GraphState(TypedDict):
     Attributes:
         input_text: The original input string.
         processed_text: The text after initial processing.
+        is_valid: Whether the input passed validation.
         classification: The category determined by the router.
         final_output: The final result.
     """
     input_text: str
     processed_text: str
+    is_valid: bool
     classification: Literal["positive", "negative", "neutral"]
     final_output: str
 
@@ -25,6 +32,34 @@ class GraphState(TypedDict):
 def process_node(state: GraphState) -> dict:
     """Simulate text processing."""
     return {"processed_text": f"Processed: {state['input_text']}"}
+
+
+def validate_node(state: GraphState) -> dict:
+    """
+    Validate the processed text and set a flag for routing.
+
+    The validation is intentionally simple: input containing the word
+    "error" (case-insensitive) is considered invalid. This demonstrates
+    how a state field can drive a conditional edge.
+    """
+    is_valid = "error" not in state["input_text"].lower()
+    return {"is_valid": is_valid}
+
+
+def route_validation(state: GraphState) -> Literal["classify", "error_handler"]:
+    """
+    State-routing helper: determines whether to continue to classification
+    or stop with an error.
+
+    Args:
+        state: The current graph state.
+
+    Returns:
+        The name of the next node to route to.
+    """
+    if state["is_valid"]:
+        return "classify"
+    return "error_handler"
 
 
 def classify_node(state: GraphState) -> dict:
@@ -61,19 +96,39 @@ def neutral_handler(state: GraphState) -> dict:
     return {"final_output": f"Neutral response for: {state['processed_text']}"}
 
 
+def error_handler(state: GraphState) -> dict:
+    """Handle invalid input."""
+    return {"final_output": "Invalid input."}
+
+
 # Build the graph
 workflow = StateGraph(GraphState)
 
 # Add nodes
 workflow.add_node("process", process_node)
+workflow.add_node("validate", validate_node)
 workflow.add_node("classify", classify_node)
 workflow.add_node("positive_handler", positive_handler)
 workflow.add_node("negative_handler", negative_handler)
 workflow.add_node("neutral_handler", neutral_handler)
+workflow.add_node("error_handler", error_handler)
 
 # Add edges
 workflow.set_entry_point("process")
-workflow.add_edge("process", "classify")
+workflow.add_edge("process", "validate")
+
+# Conditional edge based on validation state
+workflow.add_conditional_edges(
+    "validate",
+    route_validation,
+    {
+        "classify": "classify",
+        "error_handler": "error_handler",
+    },
+)
+
+workflow.add_edge("classify", "classify")  # placeholder, replaced below
+# Conditional edge based on classification state
 workflow.add_conditional_edges(
     "classify",
     route_node,
@@ -86,10 +141,18 @@ workflow.add_conditional_edges(
 workflow.add_edge("positive_handler", END)
 workflow.add_edge("negative_handler", END)
 workflow.add_edge("neutral_handler", END)
+workflow.add_edge("error_handler", END)
 
 # Compile the graph
 app = workflow.compile()
 
 if __name__ == "__main__":
+    # Valid input
     result = app.invoke({"input_text": "This is a test."})
+    print("Valid input result:")
+    print(result)
+
+    # Invalid input
+    result = app.invoke({"input_text": "This is an error."})
+    print("\nInvalid input result:")
     print(result)
