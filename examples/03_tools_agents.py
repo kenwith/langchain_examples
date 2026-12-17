@@ -9,15 +9,68 @@ It also validates that required provider credentials are present before
 execution, and wraps tool execution to provide clear error messages.
 """
 
+import ast
+import operator
 import os
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from langchain.agents import AgentExecutor, create_react_agent
 from langchain.agents.tools import Tool
 from langchain.llms import OpenAI
 from langchain.prompts import PromptTemplate
 from langchain.tools import tool
-from langchain.tools.calculator import Calculator
+
+# Supported arithmetic operators for the calculator tool.
+_OPERATORS: Dict[type, Any] = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+    ast.USub: operator.neg,
+    ast.UAdd: operator.pos,
+}
+
+
+def _eval_expression(node: ast.AST) -> float:
+    """Recursively evaluate an arithmetic expression represented as an AST.
+
+    This helper function safely evaluates arithmetic expressions without
+    using Python's built-in eval, reducing the risk of arbitrary code
+    execution. It supports binary and unary operations defined in the
+    _OPERATORS dictionary.
+
+    Args:
+        node: The AST node to evaluate.
+
+    Returns:
+        The numeric result of the expression.
+
+    Raises:
+        ValueError: If the node contains an unsupported operation or constant.
+    """
+    if isinstance(node, ast.Expression):
+        return _eval_expression(node.body)
+
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, (int, float)):
+            return node.value
+        raise ValueError(f"Unsupported constant: {node.value}")
+
+    if isinstance(node, ast.BinOp):
+        op = _OPERATORS.get(type(node.op))
+        if op is None:
+            raise ValueError(f"Unsupported operator: {type(node.op).__name__}")
+        return op(_eval_expression(node.left), _eval_expression(node.right))
+
+    if isinstance(node, ast.UnaryOp):
+        op = _OPERATORS.get(type(node.op))
+        if op is None:
+            raise ValueError(f"Unsupported unary operator: {type(node.op).__name__}")
+        return op(_eval_expression(node.operand))
+
+    raise ValueError(f"Unsupported expression: {type(node).__name__}")
 
 
 @tool("search")
@@ -52,6 +105,10 @@ def custom_calculator(expression: str) -> str:
     - "3 * 4"
     - "(2 + 3) * 5"
 
+    The implementation uses a safe AST-based evaluator instead of the
+    built-in eval, and also handles percentage expressions in the
+    "X% of Y" format.
+
     Args:
         expression: The mathematical expression to evaluate.
 
@@ -60,7 +117,8 @@ def custom_calculator(expression: str) -> str:
 
     Raises:
         TypeError: If the expression is not a string.
-        ValueError: If the expression is empty or contains only whitespace.
+        ValueError: If the expression is empty, contains only whitespace,
+            or is not a valid arithmetic expression.
 
     Registration:
         This tool is registered with the agent via the @tool decorator.
@@ -69,17 +127,35 @@ def custom_calculator(expression: str) -> str:
         process allows the agent to recognize and invoke this tool by
         its name, "Calculator", during its reasoning loop.
     """
-    # Validate input before passing to the Calculator tool.
+    # Validate input before passing to the calculator.
     if not isinstance(expression, str):
         raise TypeError("Expression must be a string.")
     if not expression.strip():
         raise ValueError("Expression cannot be empty or whitespace.")
 
-    # The Calculator tool from langchain handles the parsing and evaluation.
-    # It returns a string representation of the result, which is the expected
-    # format for agent observations.
-    calculator = Calculator()
-    return calculator.run(expression)
+    # Handle percentage expressions like "15% of 80".
+    if "% of" in expression:
+        try:
+            percent_str, number_str = expression.split("% of", 1)
+            percent = float(percent_str.strip())
+            number = float(number_str.strip())
+            result = (percent / 100.0) * number
+            return str(result)
+        except ValueError:
+            raise ValueError(
+                "Invalid percentage expression. Expected format: '15% of 80'"
+            )
+
+    # Parse and evaluate the arithmetic expression safely.
+    try:
+        tree = ast.parse(expression, mode="eval")
+        result = _eval_expression(tree)
+    except SyntaxError:
+        raise ValueError("Invalid arithmetic expression.")
+    except ZeroDivisionError:
+        raise ValueError("Division by zero is not allowed.")
+
+    return str(result)
 
 
 def create_tools() -> List[Tool]:
