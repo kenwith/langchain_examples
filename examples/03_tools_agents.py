@@ -57,7 +57,24 @@ def custom_calculator(expression: str) -> str:
 
     Returns:
         The calculated result as a string.
+
+    Raises:
+        TypeError: If the expression is not a string.
+        ValueError: If the expression is empty or contains only whitespace.
+
+    Registration:
+        This tool is registered with the agent via the @tool decorator.
+        It is included in the list of tools returned by create_tools(),
+        which is then passed to the agent executor. The registration
+        process allows the agent to recognize and invoke this tool by
+        its name, "Calculator", during its reasoning loop.
     """
+    # Validate input before passing to the Calculator tool.
+    if not isinstance(expression, str):
+        raise TypeError("Expression must be a string.")
+    if not expression.strip():
+        raise ValueError("Expression cannot be empty or whitespace.")
+
     # The Calculator tool from langchain handles the parsing and evaluation.
     # It returns a string representation of the result, which is the expected
     # format for agent observations.
