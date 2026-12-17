@@ -1,7 +1,7 @@
 """Retrieval-augmented generation (RAG) example using LangChain.
 
 This module demonstrates a basic RAG pipeline:
-1. Load documents from a directory.
+1. Load documents from a URL.
 2. Split documents into chunks.
 3. Create embeddings and store them in a vector store.
 4. Retrieve relevant chunks for a query.
@@ -14,10 +14,9 @@ environment variables.
 """
 
 import os
-from pathlib import Path
 
 from langchain.chains import RetrievalQA
-from langchain_community.document_loaders import DirectoryLoader, TextLoader
+from langchain_community.document_loaders import WebBaseLoader
 from langchain_community.vectorstores import FAISS
 from langchain_openai import OpenAIEmbeddings, ChatOpenAI
 from langchain.text_splitter import RecursiveCharacterTextSplitter
@@ -34,27 +33,27 @@ def get_required_env(var_name: str) -> str:
     return value
 
 
-def load_documents(data_dir: str) -> list:
-    """Load documents from a directory using a reusable helper.
+def load_documents(url: str) -> list:
+    """Load documents from a URL using WebBaseLoader.
 
     Args:
-        data_dir: Path to the directory containing text files.
+        url: The web page URL to load and parse.
 
     Returns:
         A list of loaded Document objects.
-    """
-    if not Path(data_dir).exists():
-        raise FileNotFoundError(f"Data directory not found: {data_dir}")
 
-    loader = DirectoryLoader(
-        data_dir,
-        glob="**/*.txt",
-        loader_cls=TextLoader,
-        loader_kwargs={"encoding": "utf-8"},
-    )
+    Raises:
+        ValueError: If the URL is empty or no content is loaded.
+    """
+    if not url:
+        raise ValueError("A URL must be provided to load documents.")
+
+    # WebBaseLoader fetches the page and extracts the main text content.
+    loader = WebBaseLoader(url)
     documents = loader.load()
+
     if not documents:
-        raise ValueError(f"No text documents found in directory: {data_dir}")
+        raise ValueError(f"No content found at URL: {url}")
     return documents
 
 
@@ -79,14 +78,14 @@ def main() -> None:
     openai_api_key = get_required_env("OPENAI_API_KEY")
 
     # Configuration
-    data_dir = "data"
+    url = "https://en.wikipedia.org/wiki/LangChain"
     query = "What is the main topic of the documents?"
 
-    # 1. Load documents
-    print("Loading documents...")
-    documents = load_documents(data_dir)
+    # 1. Load documents from the URL
+    print("Loading documents from URL...")
+    documents = load_documents(url)
 
-    # 2. Split documents
+    # 2. Split documents into smaller chunks for embedding and retrieval
     print("Splitting documents...")
     text_splitter = RecursiveCharacterTextSplitter(
         chunk_size=1000,
