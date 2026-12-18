@@ -5,10 +5,9 @@ Basic Chains Example
 
 This module demonstrates how to create and run simple chains using LangChain.
 It includes a `create_chain` helper function that encapsulates the chain setup,
-a `format_result` helper for displaying chain outputs, and a comprehensive
-docstring explaining how to configure the language model provider (e.g.,
-OpenAI, Anthropic, or local models) via environment variables or direct
-instantiation.
+a `format_result` helper for displaying chain outputs, and a `run_demo`
+function that executes a sample query. The module can be imported and the
+demo can be run programmatically, or the script can be executed directly.
 
 Chain Flow
 ----------
@@ -54,6 +53,11 @@ Run the script directly::
     python 01_basic_chains.py
 
 The script prints the formatted answer to the sample question.
+
+Import and run the demo programmatically::
+
+    from examples.01_basic_chains import run_demo
+    run_demo()
 """
 
 import os
@@ -158,7 +162,7 @@ def format_result(result: Any) -> str:
     raise ValueError(f"Unsupported result type: {type(result)}")
 
 
-def main() -> None:
+def run_demo() -> None:
     """
     Run a basic chain with a sample question.
 
@@ -169,6 +173,15 @@ def main() -> None:
     user_query = "What is the capital of France?"
     response = chain.run(user_query=user_query)
     print(format_result(response))
+
+
+def main() -> None:
+    """
+    Entry point for direct script execution.
+
+    Calls `run_demo` to execute the sample chain.
+    """
+    run_demo()
 
 
 if __name__ == "__main__":
