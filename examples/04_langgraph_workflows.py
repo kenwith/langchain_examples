@@ -5,6 +5,26 @@ This example demonstrates the conditional edge pattern in LangGraph:
 a node returns a routing decision based on the current state, and the
 graph dispatches to one of several downstream nodes. Two conditional
 edges are shown: one for input validation and one for classification.
+
+The workflow operates over a shared state dictionary defined by
+`GraphState`. The state flows through a sequence of nodes:
+
+1. `process`: Applies simple text transformation and stores the result
+   in `processed_text`.
+2. `validate`: Checks if the original input contains the word "error"
+   (case-insensitive). Sets `is_valid` accordingly.
+3. `classify`: Simulates a classification step and sets `classification`
+   to a literal among `"positive"`, `"negative"`, or `"neutral"`.
+4. `positive_handler`, `negative_handler`, `neutral_handler`: Each
+   generates a final output based on the classification.
+5. `error_handler`: Produces an error message if validation fails.
+
+Conditional routing is performed after `validate` (based on `is_valid`)
+and after `classify` (based on `classification`). The graph terminates
+when any of the handler nodes or the error handler reach `END`.
+
+The state schema is defined by the `GraphState` TypedDict, which ensures
+consistent key names and types across all nodes.
 """
 
 from typing import TypedDict, Literal
@@ -101,50 +121,59 @@ def error_handler(state: GraphState) -> dict:
     return {"final_output": "Invalid input."}
 
 
-# Build the graph
-workflow = StateGraph(GraphState)
+def build_graph():
+    """
+    Construct the LangGraph state graph.
 
-# Add nodes
-workflow.add_node("process", process_node)
-workflow.add_node("validate", validate_node)
-workflow.add_node("classify", classify_node)
-workflow.add_node("positive_handler", positive_handler)
-workflow.add_node("negative_handler", negative_handler)
-workflow.add_node("neutral_handler", neutral_handler)
-workflow.add_node("error_handler", error_handler)
+    Returns:
+        A compiled graph application ready for invocation.
+    """
+    workflow = StateGraph(GraphState)
 
-# Add edges
-workflow.set_entry_point("process")
-workflow.add_edge("process", "validate")
+    # Add nodes
+    workflow.add_node("process", process_node)
+    workflow.add_node("validate", validate_node)
+    workflow.add_node("classify", classify_node)
+    workflow.add_node("positive_handler", positive_handler)
+    workflow.add_node("negative_handler", negative_handler)
+    workflow.add_node("neutral_handler", neutral_handler)
+    workflow.add_node("error_handler", error_handler)
 
-# Conditional edge based on validation state
-workflow.add_conditional_edges(
-    "validate",
-    route_validation,
-    {
-        "classify": "classify",
-        "error_handler": "error_handler",
-    },
-)
+    # Add edges
+    workflow.set_entry_point("process")
+    workflow.add_edge("process", "validate")
 
-workflow.add_edge("classify", "classify")  # placeholder, replaced below
-# Conditional edge based on classification state
-workflow.add_conditional_edges(
-    "classify",
-    route_node,
-    {
-        "positive_handler": "positive_handler",
-        "negative_handler": "negative_handler",
-        "neutral_handler": "neutral_handler",
-    },
-)
-workflow.add_edge("positive_handler", END)
-workflow.add_edge("negative_handler", END)
-workflow.add_edge("neutral_handler", END)
-workflow.add_edge("error_handler", END)
+    # Conditional edge based on validation state
+    workflow.add_conditional_edges(
+        "validate",
+        route_validation,
+        {
+            "classify": "classify",
+            "error_handler": "error_handler",
+        },
+    )
 
-# Compile the graph
-app = workflow.compile()
+    # Conditional edge based on classification state
+    workflow.add_conditional_edges(
+        "classify",
+        route_node,
+        {
+            "positive_handler": "positive_handler",
+            "negative_handler": "negative_handler",
+            "neutral_handler": "neutral_handler",
+        },
+    )
+
+    # Terminating edges
+    workflow.add_edge("positive_handler", END)
+    workflow.add_edge("negative_handler", END)
+    workflow.add_edge("neutral_handler", END)
+    workflow.add_edge("error_handler", END)
+
+    return workflow.compile()
+
+
+app = build_graph()
 
 if __name__ == "__main__":
     # Valid input
