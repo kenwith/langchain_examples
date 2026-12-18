@@ -8,11 +8,16 @@ then ask a chat model to extract structured data from a text description.
 
 The example is provider-agnostic: we use `init_chat_model` to create a chat model
 based on environment variables (e.g., `OPENAI_API_KEY`, `MODEL_NAME`).
+
+The example also shows fallback handling: if the model returns invalid structured
+output, the error is reported clearly and a corrective retry is attempted. If the
+retry also fails, a default `Person` instance is returned as a fallback.
 """
 
 from typing import List, Optional
 
 from langchain.chat_models import init_chat_model
+from langchain_core.exceptions import OutputParserException
 from pydantic import BaseModel, EmailStr, Field, ValidationError, field_validator
 
 
@@ -61,15 +66,69 @@ class Product(BaseModel):
 
 
 # -----------------------------------------------------------------------------
+# Helper for structured output with fallback
+# -----------------------------------------------------------------------------
+def extract_person_with_fallback(text: str, model) -> Person:
+    """
+    Extract a Person from text using structured output.
+
+    If validation fails, the error is printed with field-level detail, a
+    corrective retry is attempted, and finally a default Person is returned
+    if the retry also fails.
+    """
+    structured_model = model.with_structured_output(Person)
+
+    try:
+        return structured_model.invoke(text)
+    except (OutputParserException, ValidationError) as exc:
+        print("\n[Structured output validation failed]")
+        print("The model returned data that did not pass validation.")
+
+        # Extract field-level errors from the exception, if available.
+        if isinstance(exc, ValidationError):
+            errors = exc.errors()
+        elif isinstance(getattr(exc, "cause", None), ValidationError):
+            errors = exc.cause.errors()
+        else:
+            errors = [{"loc": ("output",), "msg": str(exc)}]
+
+        for error in errors:
+            loc = ".".join(str(part) for part in error["loc"])
+            print(f"  - {loc}: {error['msg']}")
+
+        print("Retrying with corrective feedback...")
+        feedback = "; ".join(
+            f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}"
+            for error in errors
+        )
+        corrective_prompt = (
+            "Extract the person information from the text below. "
+            "The previous response failed validation with these errors: "
+            f"{feedback}. "
+            "Please provide a corrected JSON object that satisfies all constraints. "
+            f"Text: {text}"
+        )
+
+        try:
+            return structured_model.invoke(corrective_prompt)
+        except (OutputParserException, ValidationError) as retry_exc:
+            print("Fallback retry also failed. Returning a default Person.")
+            print(f"Error: {retry_exc}")
+            return Person(
+                name="Unknown",
+                age=1,
+                email="unknown@example.com",
+                tags=["fallback"],
+            )
+
+
+# -----------------------------------------------------------------------------
 # Main function demonstrating structured output with validation
 # -----------------------------------------------------------------------------
 def run_example() -> None:
     """Run the structured output example with validation."""
     # Initialize the chat model (provider and model are set via environment)
     model = init_chat_model()
-
-    # Bind the structured output schema to the model
-    structured_model = model.with_structured_output(Person)
 
     # Input text to extract from
     text = (
@@ -78,8 +137,8 @@ def run_example() -> None:
         "He is interested in AI and Python."
     )
 
-    # Invoke the model to get a validated Person instance
-    person = structured_model.invoke(text)
+    # Extract a validated Person instance, with fallback handling
+    person = extract_person_with_fallback(text, model)
 
     # Print the result
     print("Extracted person:")
@@ -109,7 +168,9 @@ def demonstrate_error_handling() -> None:
         Product(**invalid_product_data)
     except ValidationError as exc:
         print("Validation failed for invalid product data:")
-        print(exc)
+        for error in exc.errors():
+            loc = ".".join(str(part) for part in error["loc"])
+            print(f"  - {loc}: {error['msg']}")
     else:
         print("Unexpectedly, the product was created successfully.")
 
