@@ -6,8 +6,16 @@ model's answer. The second uses a lightweight custom similarity scorer that
 does not require an LLM. Both evaluation flows are wrapped in helper functions
 so they can be reused with different examples. Additional helpers evaluate a
 list of examples, print per-example results, and compute overall accuracy.
+
+Environment variables:
+    EVALUATOR_MODEL: The name of the OpenAI model used by the LLM-based
+        evaluator. Defaults to "gpt-4o-mini".
+    EVALUATION_DATASET: Optional path to a JSON file containing a list of
+        example dictionaries. Each dictionary must have 'question', 'answer',
+        and 'reference' keys. If not set, a small built-in example set is used.
 """
 
+import json
 import os
 from difflib import SequenceMatcher
 
@@ -32,7 +40,7 @@ def evaluate_answer(question: str, answer: str, reference_answer: str) -> dict:
         provided by the evaluator.
     """
     llm = ChatOpenAI(
-        model="gpt-4o-mini",
+        model=os.getenv("EVALUATOR_MODEL", "gpt-4o-mini"),
         temperature=0,
         api_key=os.getenv("OPENAI_API_KEY"),
     )
@@ -130,9 +138,23 @@ def evaluate_with_custom_metric(examples: list[dict]) -> float:
     return accuracy
 
 
-def main() -> None:
-    """Run sample evaluations and print the results."""
-    examples = [
+def _load_examples() -> list[dict]:
+    """Load evaluation examples from a JSON file or return the default set.
+
+    If the EVALUATION_DATASET environment variable is set, the file it points
+    to is read and parsed as JSON. The file must contain a list of dictionaries
+    with 'question', 'answer', and 'reference' keys. If the variable is not
+    set, a small built-in example list is returned.
+
+    Returns:
+        A list of example dictionaries.
+    """
+    dataset_path = os.getenv("EVALUATION_DATASET")
+    if dataset_path:
+        with open(dataset_path, "r", encoding="utf-8") as file:
+            return json.load(file)
+
+    return [
         {
             "question": "What is the capital of France?",
             "answer": "Paris",
@@ -144,6 +166,11 @@ def main() -> None:
             "reference": "4",
         },
     ]
+
+
+def main() -> None:
+    """Run sample evaluations and print the results."""
+    examples = _load_examples()
 
     print("Using LLM-based evaluator:")
     evaluate_examples(examples)
