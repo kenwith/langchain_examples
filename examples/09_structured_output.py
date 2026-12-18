@@ -5,11 +5,11 @@ This example demonstrates how to:
 - Validate and clean the model output using a Pydantic model.
 - Retry the language model call when validation fails, up to a configurable number of attempts.
 
-The script prompts a chat model to generate a joke about a given topic, then validates the structured response before printing it.
+The script prompts a chat model to generate a joke about a given topic, then validates and pretty-prints the structured response.
 
 Output parsing steps:
 1. The model returns a dictionary matching the TypedDict schema.
-2. ``parse_structured_response`` validates the dictionary against ``JokeValidator``.
+2. ``validate_and_pretty_print`` validates the dictionary via ``parse_structured_response`` and prints it as indented JSON.
 3. If validation fails, ``retry_on_validation_error`` retries the model call until a valid response is produced or the retry limit is reached.
 """
 from typing import Annotated, Literal, TypedDict
@@ -112,6 +112,28 @@ def parse_structured_response(response: dict | str) -> dict:
     return validated.model_dump()
 
 
+def validate_and_pretty_print(response: dict | str) -> dict:
+    """Validate a structured response and print it as indented JSON.
+
+    The helper wraps :func:`parse_structured_response` and prints the validated
+    dictionary using :func:`json.dumps` with an indent of two spaces, making the
+    output easier to inspect in a terminal.
+
+    Args:
+        response: Raw model output, either a dict or a JSON string.
+
+    Returns:
+        The validated dictionary that was printed.
+
+    Raises:
+        ValidationError: If the response does not conform to the schema.
+        json.JSONDecodeError: If a string response is not valid JSON.
+    """
+    validated = parse_structured_response(response)
+    print(json.dumps(validated, indent=2, ensure_ascii=False))
+    return validated
+
+
 def retry_on_validation_error(producer, validator, max_retries: int = 3, delay: float = 1.0) -> dict:
     """Call a producer and validate its output, retrying on schema validation failure.
 
@@ -159,7 +181,7 @@ def generate_joke(chain, topic: str, max_retries: int = 3) -> dict:
     """
     return retry_on_validation_error(
         lambda: chain.invoke({"topic": topic}),
-        parse_structured_response,
+        validate_and_pretty_print,
         max_retries=max_retries,
     )
 
@@ -173,11 +195,11 @@ def main() -> None:
         ]
     )
     # The TypedDict defines the JSON schema for the LLM response.
-    # The retry_on_validation_error helper validates the returned dictionary and retries on failure.
+    # The retry_on_validation_error helper validates the returned dictionary,
+    # pretty-prints it, and retries on failure.
     chain = prompt | llm.with_structured_output(Joke)
     try:
-        parsed_result = generate_joke(chain, "programmers")
-        print(parsed_result)
+        generate_joke(chain, "programmers")
     except ValidationError as e:
         print("Validation error after retries:", e)
 
