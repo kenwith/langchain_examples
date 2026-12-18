@@ -8,9 +8,10 @@ This module demonstrates a basic RAG pipeline:
 5. Generate an answer using an LLM.
 6. Format and display the retrieved source documents.
 
-The code is structured with reusable helpers for loading documents and
-formatting retrieved documents, along with clear error messages for missing
-environment variables.
+The code is structured with reusable helpers for loading documents,
+creating a vector store, answering questions, and formatting retrieved
+documents, along with clear error messages for missing environment
+variables.
 """
 
 import os
@@ -57,6 +58,41 @@ def load_documents(url: str) -> list:
     return documents
 
 
+def create_vectorstore(chunks: list, openai_api_key: str) -> FAISS:
+    """Create and return a FAISS vector store from document chunks.
+
+    Args:
+        chunks: A list of Document chunks to embed.
+        openai_api_key: OpenAI API key used for embeddings.
+
+    Returns:
+        A FAISS vector store containing the embedded chunks.
+    """
+    embeddings = OpenAIEmbeddings(openai_api_key=openai_api_key)
+    return FAISS.from_documents(chunks, embeddings)
+
+
+def answer_question(vectorstore: FAISS, query: str, openai_api_key: str) -> dict:
+    """Answer a query using retrieval-augmented generation.
+
+    Args:
+        vectorstore: A vector store to retrieve relevant documents from.
+        query: The user question to answer.
+        openai_api_key: OpenAI API key used for the language model.
+
+    Returns:
+        A dictionary containing the generated answer under the key "result"
+        and the retrieved source documents under the key "source_documents".
+    """
+    llm = ChatOpenAI(openai_api_key=openai_api_key, temperature=0)
+    qa_chain = RetrievalQA.from_chain_type(
+        llm=llm,
+        retriever=vectorstore.as_retriever(),
+        return_source_documents=True,
+    )
+    return qa_chain.invoke({"query": query})
+
+
 def format_retrieved_documents(documents: list) -> str:
     """Format retrieved documents for display.
 
@@ -95,24 +131,14 @@ def main() -> None:
 
     # 3. Create embeddings and vector store
     print("Creating embeddings and vector store...")
-    embeddings = OpenAIEmbeddings(openai_api_key=openai_api_key)
-    vectorstore = FAISS.from_documents(chunks, embeddings)
+    vectorstore = create_vectorstore(chunks, openai_api_key)
 
-    # 4. Create retrieval QA chain
-    print("Setting up retrieval chain...")
-    llm = ChatOpenAI(openai_api_key=openai_api_key, temperature=0)
-    qa_chain = RetrievalQA.from_chain_type(
-        llm=llm,
-        retriever=vectorstore.as_retriever(),
-        return_source_documents=True,
-    )
-
-    # 5. Ask a question
+    # 4. Answer the question using the retrieval chain
     print(f"Query: {query}")
-    response = qa_chain.invoke({"query": query})
+    response = answer_question(vectorstore, query, openai_api_key)
     print(f"Answer: {response['result']}")
 
-    # 6. Format and display the retrieved source documents
+    # 5. Format and display the retrieved source documents
     print("Retrieved documents:")
     print(format_retrieved_documents(response["source_documents"]))
 
