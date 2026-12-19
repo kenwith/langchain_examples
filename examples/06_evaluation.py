@@ -7,6 +7,15 @@ does not require an LLM. Both evaluation flows are wrapped in helper functions
 so they can be reused with different examples. Additional helpers evaluate a
 list of examples, print per-example results, and compute overall accuracy.
 
+The evaluation results are reported as a score between 0 and 1. For the LLM
+evaluator, the score reflects the model's judgment of how well the generated
+answer matches the reference, with higher values indicating better agreement.
+For the custom similarity scorer, the score is the normalized sequence
+similarity between the answer and the reference, also ranging from 0 to 1.
+A threshold of 0.5 is used to classify each example as correct or incorrect;
+scores at or above 0.5 are considered correct. Accuracy is the fraction of
+correct examples across the dataset.
+
 Environment variables:
     EVALUATOR_MODEL: The name of the OpenAI model used by the LLM-based
         evaluator. Defaults to "gpt-4o-mini".
@@ -21,6 +30,27 @@ from difflib import SequenceMatcher
 
 from langchain.evaluation import EvaluatorType, load_evaluator
 from langchain_openai import ChatOpenAI
+
+
+def calculate_accuracy(scores: list[float], threshold: float = 0.5) -> float:
+    """Compute the accuracy given a list of scores.
+
+    This function calculates the fraction of scores that meet or exceed the
+    provided threshold. It serves as a simple metric to quantify overall
+    correctness across a set of examples.
+
+    Args:
+        scores: A list of numeric scores, typically between 0 and 1.
+        threshold: The cutoff value used to consider a score as correct.
+            Defaults to 0.5.
+
+    Returns:
+        The accuracy as a float between 0 and 1.
+    """
+    if not scores:
+        return 0.0
+    correct = sum(1 for score in scores if score >= threshold)
+    return correct / len(scores)
 
 
 def evaluate_answer(question: str, answer: str, reference_answer: str) -> dict:
@@ -68,7 +98,7 @@ def evaluate_examples(examples: list[dict]) -> float:
     Returns:
         The overall accuracy as a float between 0 and 1.
     """
-    correct = 0
+    scores = []
     for example in examples:
         print(f"Question: {example['question']}")
         result = evaluate_answer(
@@ -79,11 +109,11 @@ def evaluate_examples(examples: list[dict]) -> float:
         print(result)
 
         score = result.get("score")
-        if score is not None and score >= 0.5:
-            correct += 1
+        if score is not None:
+            scores.append(score)
         print()
 
-    accuracy = correct / len(examples) if examples else 0.0
+    accuracy = calculate_accuracy(scores)
     print(f"Accuracy: {accuracy:.2%}")
     return accuracy
 
@@ -120,7 +150,7 @@ def evaluate_with_custom_metric(examples: list[dict]) -> float:
     Returns:
         The overall accuracy as a float between 0 and 1.
     """
-    correct = 0
+    scores = []
     for example in examples:
         print(f"Question: {example['question']}")
         score = custom_scorer(
@@ -129,11 +159,10 @@ def evaluate_with_custom_metric(examples: list[dict]) -> float:
         )
         print(f"Custom score: {score:.2f}")
 
-        if score >= 0.5:
-            correct += 1
+        scores.append(score)
         print()
 
-    accuracy = correct / len(examples) if examples else 0.0
+    accuracy = calculate_accuracy(scores)
     print(f"Accuracy: {accuracy:.2%}")
     return accuracy
 
