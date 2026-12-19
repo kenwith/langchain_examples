@@ -4,7 +4,13 @@ from unittest.mock import Mock, patch
 
 from langchain_core.messages import AIMessage
 
-from basic_chains import build_chain, build_prompt, create_chain, run_example
+from basic_chains import (
+    build_chain,
+    build_prompt,
+    create_chain,
+    format_response,
+    run_example,
+)
 
 
 class FakeChatModel:
@@ -96,3 +102,12 @@ def test_create_chain_with_special_characters():
         chain = create_chain()
         result = chain.invoke({"topic": special_topic})
         assert "Hello from the fake model!" in str(result)
+
+
+def test_format_response_outputs_consistent_strings():
+    """Test that format_response returns consistent string output for model and plain text responses."""
+    with patch("basic_chains.ChatOpenAI", FakeChatModel):
+        chain = build_chain()
+        chain_result = chain.invoke({"topic": "formatting"})
+    assert format_response(chain_result) == "Hello from the fake model!"
+    assert format_response("Hello from the fake model!") == "Hello from the fake model!"
