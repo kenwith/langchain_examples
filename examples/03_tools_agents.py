@@ -2,9 +2,9 @@
 This module demonstrates how to create and run an agent using LangChain.
 It includes helper functions for constructing the agent (create_agent) and
 for running queries (run_agent), both with type hints and clear documentation.
-The agent is configured with a set of tools (search and calculator) and
-uses a ReAct-style prompt to reason and act. The example shows how to
-set up the agent, run it with a query, and handle the response.
+The agent is configured with a set of tools (search, calculator, and capital
+lookup) and uses a ReAct-style prompt to reason and act. The example shows how
+to set up the agent, run it with a query, and handle the response.
 It also validates that required provider credentials are present before
 execution, and wraps tool execution to provide clear error messages.
 """
@@ -158,11 +158,47 @@ def custom_calculator(expression: str) -> str:
     return str(result)
 
 
+@tool("capital_lookup")
+def capital_lookup(country: str) -> str:
+    """Look up the capital city of a given country.
+
+    This tool provides a simple static mapping from country names to their
+    capital cities. It is intended to demonstrate how an agent can call a
+    tool with a specific input and receive a structured output. In a real
+    application, this could be replaced with a database or API call.
+
+    Args:
+        country: The name of the country, e.g., "France".
+
+    Returns:
+        A string with the capital city, or an error message if the country
+        is not found.
+
+    Registration:
+        This tool is registered with the agent via the @tool decorator.
+        It is included in the list of tools returned by create_tools(),
+        which is then passed to the agent executor. The agent can invoke
+        this tool by its name, "capital_lookup", during its reasoning loop.
+    """
+    capitals = {
+        "france": "Paris",
+        "germany": "Berlin",
+        "italy": "Rome",
+        "spain": "Madrid",
+        "usa": "Washington, D.C.",
+        "united states": "Washington, D.C.",
+        "united kingdom": "London",
+        "uk": "London",
+    }
+    return capitals.get(country.lower(), f"Capital not found for {country}.")
+
+
 def create_tools() -> List[Tool]:
     """Create and return a list of tools for the agent."""
     tools = [
         custom_calculator,
         search_tool,
+        capital_lookup,
     ]
     return tools
 
@@ -256,11 +292,19 @@ def run_agent(query: str, model: Optional[str] = "text-davinci-003") -> str:
 
 
 def main() -> None:
-    """Demonstrate the agent with a few example queries."""
+    """Demonstrate the agent with a few example queries.
+
+    The queries are chosen to trigger different tools:
+    - The first query uses the calculator tool for a percentage calculation.
+    - The second query uses the search tool to fetch current information.
+    - The third query uses the calculator tool for a square root (via exponentiation).
+    - The fourth query uses the capital_lookup tool to retrieve a country's capital.
+    """
     queries = [
         "What is 15% of 80?",
         "Who is the president of the United States?",
         "What is the square root of 144?",
+        "What is the capital of France?",
     ]
     for query in queries:
         print(f"Query: {query}")
