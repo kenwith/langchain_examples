@@ -17,3 +17,13 @@ def test_agent_creation():
     """Test agent can be created."""
     agent = create_agent()
     assert agent is not None
+
+
+def test_calculator_tool_registered_and_invoked():
+    """Test calculator tool is registered with the agent and invoked correctly."""
+    agent = create_agent()
+    assert any(tool.name == calculator_tool.name for tool in agent.tools)
+
+    result = agent.invoke({"input": "What is 2 + 2?"})
+    output = result["output"] if isinstance(result, dict) else result
+    assert "4" in output
