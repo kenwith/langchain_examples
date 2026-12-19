@@ -5,7 +5,8 @@ Basic Chains Example
 
 This module demonstrates how to create and run simple chains using LangChain.
 It includes a `create_chain` helper function that encapsulates the chain setup,
-a `format_result` helper for displaying chain outputs, and a `run_demo`
+a `format_response` helper for normalizing and displaying chain outputs, a
+`format_result` convenience wrapper for backward compatibility, and a `run_demo`
 function that executes a sample query. The module can be imported and the
 demo can be run programmatically, or the script can be executed directly.
 
@@ -13,8 +14,16 @@ Chain Flow
 ----------
 A user query is passed to the chain. The prompt template formats the query
 into a full prompt, the language model generates a response, and the chain
-returns the raw response. The `format_result` helper can then be used to
-clean up and present the response.
+returns the raw response. The raw response can be an `AIMessage`, a string,
+a dictionary, or a list of these types. The `format_response` helper
+normalizes the raw response into a consistent string representation, using
+a configurable prefix (default "Answer: ") for each leaf value. This ensures
+that output formatting remains consistent regardless of the underlying
+response type.
+
+The `format_result` helper is a thin wrapper around `format_response` that
+uses the default prefix, preserving the original API for callers that do not
+need custom prefixes.
 
 Provider Configuration
 ----------------------
@@ -116,50 +125,62 @@ Answer: Let's think step by step."""
     return LLMChain(llm=llm, prompt=prompt)
 
 
+def format_response(result: Any, prefix: str = "Answer: ") -> str:
+    """
+    Format a raw chain response for consistent display.
+
+    This helper normalizes various result types into a clean string with a
+    consistent prefix. It supports strings, objects with a `content` attribute
+    (e.g., `AIMessage`), dictionaries with `text` or `content` keys, and lists
+    of such items.
+
+    Args:
+        result (Any): The raw response from the chain.
+        prefix (str): The prefix to prepend to each leaf value. Defaults to
+            "Answer: ".
+
+    Returns:
+        str: A formatted string with the response.
+
+    Raises:
+        ValueError: If the result type is not supported.
+    """
+    if isinstance(result, str):
+        return f"{prefix}{result.strip()}"
+
+    if hasattr(result, "content"):
+        content = result.content
+        if isinstance(content, str):
+            return f"{prefix}{content.strip()}"
+        return format_response(content, prefix=prefix)
+
+    if isinstance(result, dict):
+        if "text" in result:
+            return format_response(result["text"], prefix=prefix)
+        if "content" in result:
+            return format_response(result["content"], prefix=prefix)
+
+    if isinstance(result, list):
+        formatted_items = [format_response(item, prefix=prefix) for item in result]
+        return "\n".join(formatted_items)
+
+    raise ValueError(f"Unsupported result type: {type(result)}")
+
+
 def format_result(result: Any) -> str:
     """
     Format a raw chain result for display.
 
-    This helper normalizes the output of a chain run into a clean string.
-    It supports the following input types:
-
-    - Strings: returned as-is after stripping leading/trailing whitespace.
-    - Objects with a `content` attribute (e.g., `AIMessage`): the `content`
-      attribute is extracted and stripped.
-    - Dictionaries with a `text` or `content` key: the corresponding value
-      is extracted and stripped.
-    - Lists of strings or message-like objects: the items are joined with a
-      newline and each item is formatted recursively.
+    This is a convenience wrapper around `format_response` that uses the
+    default prefix.
 
     Args:
         result (Any): The raw result from the chain.
 
     Returns:
         str: A cleaned-up string with the result.
-
-    Raises:
-        ValueError: If the result type is not supported.
     """
-    if isinstance(result, str):
-        return f"Answer: {result.strip()}"
-
-    if hasattr(result, "content"):
-        content = result.content
-        if isinstance(content, str):
-            return f"Answer: {content.strip()}"
-        return format_result(content)
-
-    if isinstance(result, dict):
-        if "text" in result:
-            return format_result(result["text"])
-        if "content" in result:
-            return format_result(result["content"])
-
-    if isinstance(result, list):
-        formatted_items = [format_result(item) for item in result]
-        return "\n".join(formatted_items)
-
-    raise ValueError(f"Unsupported result type: {type(result)}")
+    return format_response(result)
 
 
 def run_demo() -> None:
@@ -167,12 +188,12 @@ def run_demo() -> None:
     Run a basic chain with a sample question.
 
     This function builds a chain using `create_chain`, runs it with a fixed
-    question, and prints the formatted response using `format_result`.
+    question, and prints the formatted response using `format_response`.
     """
     chain = create_chain()
     user_query = "What is the capital of France?"
     response = chain.run(user_query=user_query)
-    print(format_result(response))
+    print(format_response(response))
 
 
 def main() -> None:
