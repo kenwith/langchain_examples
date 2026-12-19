@@ -76,3 +76,39 @@ def test_load_documents_mocks_webbaseloader_and_returns_documents(monkeypatch):
 
     assert docs == expected_docs
     assert captured_kwargs
+
+
+def test_load_documents_handles_missing_files_and_parses(monkeypatch):
+    """load_documents should raise on missing files and parse sample documents correctly."""
+    rag_example = _load_rag_example()
+
+    # Missing file scenario
+    class MissingFileLoader:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def load(self):
+            raise FileNotFoundError("File not found")
+
+    monkeypatch.setattr(rag_example, "WebBaseLoader", MissingFileLoader)
+    with pytest.raises(FileNotFoundError):
+        rag_example.load_documents()
+
+    # Sample document parsing scenario
+    sample_content = "This is a sample document."
+    sample_metadata = {"source": "https://example.com/sample"}
+    expected_docs = [Document(page_content=sample_content, metadata=sample_metadata)]
+
+    class ParsingLoader:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def load(self):
+            return expected_docs
+
+    monkeypatch.setattr(rag_example, "WebBaseLoader", ParsingLoader)
+    docs = rag_example.load_documents()
+
+    assert docs == expected_docs
+    assert docs[0].page_content == sample_content
+    assert docs[0].metadata == sample_metadata
