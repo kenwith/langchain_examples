@@ -25,6 +25,34 @@ when any of the handler nodes or the error handler reach `END`.
 
 The state schema is defined by the `GraphState` TypedDict, which ensures
 consistent key names and types across all nodes.
+
+State diagram:
+
+    [start]
+       |
+       v
+    process
+       |
+       v
+    validate
+       |
+       +------------------+
+       |                  |
+   is_valid=True     is_valid=False
+       |                  |
+       v                  v
+    classify        error_handler
+       |                  |
+       +--------+         |
+       |        |         |
+       v        v         v
+ positive  negative  neutral
+ handler   handler   handler
+       |        |         |
+       +--------+---------+
+       |
+       v
+     [end]
 """
 
 from typing import TypedDict, Literal
@@ -49,6 +77,18 @@ class GraphState(TypedDict):
     final_output: str
 
 
+CLASSIFICATION_ROUTES = {
+    "positive": "positive_handler",
+    "negative": "negative_handler",
+    "neutral": "neutral_handler",
+}
+
+
+def _is_valid_input(input_text: str) -> bool:
+    """Return True when the input does not contain the word "error"."""
+    return "error" not in input_text.lower()
+
+
 def process_node(state: GraphState) -> dict:
     """Simulate text processing."""
     return {"processed_text": f"Processed: {state['input_text']}"}
@@ -56,14 +96,13 @@ def process_node(state: GraphState) -> dict:
 
 def validate_node(state: GraphState) -> dict:
     """
-    Validate the processed text and set a flag for routing.
+    Validate the original input text and set a flag for routing.
 
     The validation is intentionally simple: input containing the word
     "error" (case-insensitive) is considered invalid. This demonstrates
     how a state field can drive a conditional edge.
     """
-    is_valid = "error" not in state["input_text"].lower()
-    return {"is_valid": is_valid}
+    return {"is_valid": _is_valid_input(state["input_text"])}
 
 
 def route_validation(state: GraphState) -> Literal["classify", "error_handler"]:
@@ -98,7 +137,7 @@ def route_node(state: GraphState) -> Literal["positive_handler", "negative_handl
     Returns:
         The name of the next node to route to.
     """
-    return state["classification"] + "_handler"
+    return CLASSIFICATION_ROUTES[state["classification"]]
 
 
 def positive_handler(state: GraphState) -> dict:
@@ -128,6 +167,11 @@ def build_graph():
     Returns:
         A compiled graph application ready for invocation.
     """
+    # State diagram:
+    # [start] -> process -> validate -> classify -> {positive, negative, neutral}_handler -> [end]
+    #                        |
+    #                        +--> error_handler -> [end]
+
     workflow = StateGraph(GraphState)
 
     # Add nodes
