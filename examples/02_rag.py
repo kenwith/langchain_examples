@@ -12,6 +12,18 @@ The code is structured with reusable helpers for loading documents,
 creating a vector store, answering questions, and formatting retrieved
 documents, along with clear error messages for missing environment
 variables and missing files.
+
+Usage notes:
+- To run this example, an OpenAI API key must be set via the
+  OPENAI_API_KEY environment variable.
+- The default source is a Wikipedia article about LangChain; this can
+  be changed by modifying the ``source`` variable in ``main()``.
+- The query can also be customized in ``main()``.
+- The script accepts either a web URL (http/https) or a local file
+  path as the source. If a file path is provided, it must exist.
+- The example uses FAISS as the vector store, OpenAI embeddings, and
+  a ChatOpenAI model for generation. These dependencies must be
+  installed and configured as described in the project documentation.
 """
 
 import os
@@ -108,8 +120,8 @@ def answer_question(vectorstore: FAISS, query: str, openai_api_key: str) -> dict
     return qa_chain.invoke({"query": query})
 
 
-def format_retrieved_documents(documents: list) -> str:
-    """Format retrieved documents for display.
+def format_docs(documents: list) -> str:
+    """Format a list of documents into a single readable string.
 
     Args:
         documents: A list of Document objects with page_content.
@@ -164,7 +176,7 @@ def main() -> None:
     #    These are the exact chunks that were used as context for the
     #    generated answer, providing transparency and verifiability.
     print("Retrieved documents:")
-    print(format_retrieved_documents(response["source_documents"]))
+    print(format_docs(response["source_documents"]))
 
 
 if __name__ == "__main__":
