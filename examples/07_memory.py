@@ -2,8 +2,14 @@
 
 This module shows how to use different memory types in LangChain
 conversations. It includes helper functions to create memory objects
-and trim conversation history, along with a function to run a simple
-conversation with a given memory type.
+and trim conversation history, along with functions to run
+conversations with a given memory type.
+
+The ``run_conversation`` function runs a short two-turn exchange,
+while ``run_memory_conversation`` exercises memory across multiple
+turns by asking the model to recall information provided earlier in
+the conversation. These helpers make it easy to compare how different
+memory types retain and use conversation history.
 
 Memory in LangChain is held in-memory for the lifetime of the
 conversation object. It is not automatically persisted to disk or a
@@ -112,13 +118,50 @@ def run_conversation(memory: Any) -> None:
     print(f"AI: {response}")
 
 
+def run_memory_conversation(memory: Any) -> None:
+    """Run a multi-turn conversation using the given memory.
+
+    This function simulates a longer user interaction with a LangChain
+    conversation chain. It provides several turns that require the model
+    to remember facts introduced earlier in the conversation, which
+    exercises the memory object's ability to retain and retrieve
+    context across multiple exchanges.
+
+    Args:
+        memory: A memory object created by `create_memory`.
+    """
+    llm = OpenAI(temperature=0)
+    conversation = ConversationChain(llm=llm, memory=memory)
+
+    print("Human: Hi, I'm Alice and I work as a software engineer.")
+    response = conversation.predict(input="Hi, I'm Alice and I work as a software engineer.")
+    print(f"AI: {response}")
+
+    print("Human: What do I do for a living?")
+    response = conversation.predict(input="What do I do for a living?")
+    print(f"AI: {response}")
+
+    print("Human: I also enjoy hiking on weekends.")
+    response = conversation.predict(input="I also enjoy hiking on weekends.")
+    print(f"AI: {response}")
+
+    print("Human: What are my hobbies?")
+    response = conversation.predict(input="What are my hobbies?")
+    print(f"AI: {response}")
+
+    print("Human: What is my name and profession?")
+    response = conversation.predict(input="What is my name and profession?")
+    print(f"AI: {response}")
+
+
 def main() -> None:
-    """Demonstrate different memory types and trimming.
+    """Demonstrate different memory types, trimming, and multi-turn memory.
 
     This function creates and runs conversations with buffer, summary,
     and window memory types, showing how each handles conversation
     history differently. It also demonstrates trimming a buffer memory
-    after a conversation has been recorded.
+    after a conversation has been recorded, and runs a multi-turn
+    conversation to exercise memory across several exchanges.
     """
     print("=== Conversation Buffer Memory ===")
     buffer_memory = create_memory("buffer")
@@ -131,6 +174,10 @@ def main() -> None:
     print("\n=== Conversation Buffer Window Memory (k=2) ===")
     window_memory = create_memory("window", k=2)
     run_conversation(window_memory)
+
+    print("\n=== Multi-Turn Memory Exercise ===")
+    multi_turn_memory = create_memory("buffer")
+    run_memory_conversation(multi_turn_memory)
 
     print("\n=== Trimming Conversation History ===")
     trim_conversation_history(buffer_memory, max_messages=2)
