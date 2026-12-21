@@ -1,3 +1,10 @@
+"""Example demonstrating streaming chat responses from OpenAI with LangChain.
+
+This module shows how to stream tokens incrementally using an async LangChain
+model, process tokens with a callback handler, and encapsulate the streaming
+loop in a reusable helper function.
+"""
+
 import asyncio
 
 from dotenv import load_dotenv
@@ -17,7 +24,7 @@ class StreamingCallbackHandler(BaseCallbackHandler):
 llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7, streaming=True)
 
 
-async def async_stream(callbacks=None):
+async def async_stream(prompt: str, callbacks=None):
     """Yield tokens from the async model as they arrive.
 
     The stream also invokes any provided callback handlers for each token,
@@ -25,18 +32,33 @@ async def async_stream(callbacks=None):
     consuming the yielded chunks.
     """
     async for chunk in llm.astream(
-        "Write a haiku about streaming data.",
+        prompt,
         config={"callbacks": callbacks} if callbacks else None,
     ):
         yield chunk
 
 
+async def stream_chat_response(prompt: str, callbacks=None) -> str:
+    """Stream a chat response and return the full accumulated text.
+
+    This helper encapsulates the streaming loop: it consumes the token stream,
+    accumulates the tokens into a complete response, and returns that response
+    as a string. Any provided callback handlers are invoked for each token via
+    the LangChain callback system.
+    """
+    full_response = []
+    async for chunk in async_stream(prompt, callbacks=callbacks):
+        full_response.append(chunk.content)
+    return "".join(full_response)
+
+
 async def main():
     print("Async stream with callback:")
     handler = StreamingCallbackHandler()
-    async for _ in async_stream(callbacks=[handler]):
-        # The callback prints each token; the loop merely consumes the stream.
-        pass
+    await stream_chat_response(
+        "Write a haiku about streaming data.",
+        callbacks=[handler],
+    )
     print()
 
 
