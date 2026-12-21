@@ -26,6 +26,10 @@ when any of the handler nodes or the error handler reach `END`.
 The state schema is defined by the `GraphState` TypedDict, which ensures
 consistent key names and types across all nodes.
 
+The graph is constructed and compiled by the `build_workflow_graph`
+function. The returned compiled graph can be invoked with a dictionary
+containing the required `input_text` key.
+
 State diagram:
 
     [start]
@@ -160,9 +164,9 @@ def error_handler(state: GraphState) -> dict:
     return {"final_output": "Invalid input."}
 
 
-def build_graph():
+def build_workflow_graph():
     """
-    Construct the LangGraph state graph.
+    Construct and compile the LangGraph state graph.
 
     Returns:
         A compiled graph application ready for invocation.
@@ -217,7 +221,7 @@ def build_graph():
     return workflow.compile()
 
 
-app = build_graph()
+app = build_workflow_graph()
 
 if __name__ == "__main__":
     # Valid input
