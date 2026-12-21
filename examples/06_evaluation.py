@@ -5,7 +5,8 @@ built-in labeled string evaluator with an LLM to assess the quality of a
 model's answer. The second uses a lightweight custom similarity scorer that
 does not require an LLM. Both evaluation flows are wrapped in helper functions
 so they can be reused with different examples. Additional helpers evaluate a
-list of examples, print per-example results, and compute overall accuracy.
+list of examples, print per-example results, and use `format_eval_results` to
+display metric scores and overall accuracy.
 
 The evaluation results are reported as a score between 0 and 1. For the LLM
 evaluator, the score reflects the model's judgment of how well the generated
@@ -15,6 +16,10 @@ similarity between the answer and the reference, also ranging from 0 to 1.
 A threshold of 0.5 is used to classify each example as correct or incorrect;
 scores at or above 0.5 are considered correct. Accuracy is the fraction of
 correct examples across the dataset.
+
+The `format_eval_results` helper formats a list of metric scores and the
+corresponding accuracy into a readable summary. It is used by the evaluation
+helpers to present results consistently for both evaluation approaches.
 
 Environment variables:
     EVALUATOR_MODEL: The name of the OpenAI model used by the LLM-based
@@ -53,6 +58,33 @@ def calculate_accuracy(scores: list[float], threshold: float = 0.5) -> float:
     return correct / len(scores)
 
 
+def format_eval_results(
+    metric_name: str, scores: list[float], threshold: float = 0.5
+) -> str:
+    """Format a list of evaluation scores and the resulting accuracy.
+
+    This helper creates a readable summary for a set of metric scores. It
+    includes the metric name, each score rounded to two decimal places, and
+    the accuracy computed with the supplied threshold.
+
+    Args:
+        metric_name: The name of the evaluation metric being displayed.
+        scores: A list of numeric scores, typically between 0 and 1.
+        threshold: The cutoff used to classify a score as correct.
+            Defaults to 0.5.
+
+    Returns:
+        A formatted string containing the metric name, the scores, and the
+        accuracy.
+    """
+    if not scores:
+        return f"{metric_name}: no scores\nAccuracy: 0.00%"
+
+    accuracy = calculate_accuracy(scores, threshold)
+    formatted_scores = ", ".join(f"{score:.2f}" for score in scores)
+    return f"{metric_name} scores: {formatted_scores}\nAccuracy: {accuracy:.2%}"
+
+
 def evaluate_answer(question: str, answer: str, reference_answer: str) -> dict:
     """Evaluate a generated answer against a reference answer.
 
@@ -88,8 +120,8 @@ def evaluate_examples(examples: list[dict]) -> float:
     """Evaluate a list of examples, print per-example results, and compute accuracy.
 
     This helper iterates over the provided examples, calls `evaluate_answer` for
-    each, prints the question and the evaluation result, and then calculates the
-    accuracy based on the evaluation score (scores >= 0.5 are considered correct).
+    each, prints the question and the evaluation result, and then uses
+    `format_eval_results` to display the collected scores and overall accuracy.
 
     Args:
         examples: A list of dictionaries, each containing 'question', 'answer',
@@ -113,9 +145,8 @@ def evaluate_examples(examples: list[dict]) -> float:
             scores.append(score)
         print()
 
-    accuracy = calculate_accuracy(scores)
-    print(f"Accuracy: {accuracy:.2%}")
-    return accuracy
+    print(format_eval_results("LLM-based evaluator", scores))
+    return calculate_accuracy(scores)
 
 
 def custom_scorer(reference: str, prediction: str) -> float:
@@ -140,8 +171,8 @@ def evaluate_with_custom_metric(examples: list[dict]) -> float:
 
     This helper iterates over the provided examples, computes a similarity
     score between the generated answer and the reference using
-    `custom_scorer`, prints the question and the score, and then calculates
-    the accuracy based on a threshold of 0.5.
+    `custom_scorer`, prints the question and the score, and then uses
+    `format_eval_results` to display the collected scores and overall accuracy.
 
     Args:
         examples: A list of dictionaries, each containing 'question', 'answer',
@@ -162,9 +193,8 @@ def evaluate_with_custom_metric(examples: list[dict]) -> float:
         scores.append(score)
         print()
 
-    accuracy = calculate_accuracy(scores)
-    print(f"Accuracy: {accuracy:.2%}")
-    return accuracy
+    print(format_eval_results("Custom metric", scores))
+    return calculate_accuracy(scores)
 
 
 def _load_examples() -> list[dict]:
