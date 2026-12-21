@@ -1,7 +1,8 @@
 """
 This module demonstrates how to create and run an agent using LangChain.
-It includes helper functions for constructing the agent (create_agent) and
-for running queries (run_agent), both with type hints and clear documentation.
+It includes helper functions for constructing the underlying agent
+(build_tool_agent), wrapping it in an executor (create_agent), and for
+running queries (run_agent), all with type hints and clear documentation.
 The agent is configured with a set of tools (search, calculator, and capital
 lookup) and uses a ReAct-style prompt to reason and act. The example shows how
 to set up the agent, run it with a query, and handle the response.
@@ -203,12 +204,13 @@ def create_tools() -> List[Tool]:
     return tools
 
 
-def create_agent(model: str = "text-davinci-003") -> AgentExecutor:
-    """Create and return an agent executor with the given model and default tools.
+def build_tool_agent(model: str = "text-davinci-003") -> Any:
+    """Build and return a configured ReAct agent.
 
-    This function sets up the language model, tools, and prompt template,
-    then constructs a ReAct agent and wraps it in an AgentExecutor. The
-    executor handles the interaction loop and error recovery.
+    This helper creates the language model, tools, and prompt template,
+    then constructs a ReAct agent. It is used by create_agent to obtain
+    the agent before wrapping it in an AgentExecutor. The agent is
+    configured with the default tools from create_tools().
 
     Before creating the language model, the function checks that the
     required provider credentials are available. If the OPENAI_API_KEY
@@ -219,7 +221,7 @@ def create_agent(model: str = "text-davinci-003") -> AgentExecutor:
         model: The OpenAI model to use (default: "text-davinci-003").
 
     Returns:
-        An AgentExecutor instance ready to process queries.
+        A configured ReAct agent instance.
 
     Raises:
         ValueError: If the OPENAI_API_KEY environment variable is not set.
@@ -248,6 +250,27 @@ def create_agent(model: str = "text-davinci-003") -> AgentExecutor:
         "Thought:"
     )
     agent = create_react_agent(llm=llm, tools=tools, prompt=prompt)
+    return agent
+
+
+def create_agent(model: str = "text-davinci-003") -> AgentExecutor:
+    """Create and return an agent executor with the given model and default tools.
+
+    This function uses build_tool_agent to construct the underlying ReAct
+    agent, then wraps it in an AgentExecutor. The executor handles the
+    interaction loop and error recovery.
+
+    Args:
+        model: The OpenAI model to use (default: "text-davinci-003").
+
+    Returns:
+        An AgentExecutor instance ready to process queries.
+
+    Raises:
+        ValueError: If the OPENAI_API_KEY environment variable is not set.
+    """
+    agent = build_tool_agent(model=model)
+    tools = create_tools()
     agent_executor = AgentExecutor.from_agent_and_tools(
         agent=agent,
         tools=tools,
